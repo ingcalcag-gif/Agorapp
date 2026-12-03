@@ -56,6 +56,20 @@ async function prova() {
     viste.add(pw);
   }
   if (viste.size !== 200) err('password: in 200 password generate ce ne sono di uguali');
+  /* le cinque parole più corte dell'elenco insieme hanno meno di venti lettere: quando il caso le pesca, l'app ripesca
+     (controllo del 30/11/2026, difetto C-7). Qui il caso è finto: prima le cinque parole più corte, poi quello vero. */
+  {
+    const corte = PAROLE.map((p, i) => [p.length, i]).sort((a, b) => a[0] - b[0]).slice(0, N.PAROLE);
+    if (corte.reduce((s, x) => s + x[0], 0) >= N.MIN_LETTERE) e.note.push('le cinque parole più corte dell\'elenco hanno già venti lettere: il caso della password corta non esiste più');
+    else {
+      let pescate = 0; const finto = { getRandomValues(a) { if (pescate < corte.length) a[0] = corte[pescate][1]; else globalThis.crypto.getRandomValues(a); pescate++; return a; } };
+      const pw = N.genera(PAROLE, finto);
+      if (!N.lunga(pw) || pw.split(' ').length !== N.PAROLE) err('password: con le cinque parole più corte pescate per prime doveva ripescare fino ad avere venti lettere, ha dato «' + pw + '»');
+      if (pescate < 2 * N.PAROLE) err('password: dopo cinque parole troppo corte doveva ripescarle tutte e cinque');
+      let m = ''; try { N.genera(Array.from({ length: 1024 }, (x, i) => 'ab' + String.fromCharCode(97 + i % 26))); } catch (x) { m = x && x.motivo; }
+      if (m !== 'elenco') err('password: un elenco di sole parole di tre lettere doveva essere rifiutato, non girare all\'infinito');
+    }
+  }
   if (N.normalizza('  Nùvola-TROMBA  sedano\tFaro, lampo! ') !== 'nuvolatrombasedanofarolampo' || N.forma(' Nùvola-TROMBA  sedano ') !== 'nuvola tromba sedano') err('password: maiuscole, accenti e separatori non vengono tolti come previsto');
   if (N.lunga('faro lampo sole') || !N.lunga('nuvola tromba sedano faro')) err('password: la soglia di venti lettere non è quella attesa');
   if (await motivo(() => N.impronta('troppo corta')) !== 'corta') err('password: una password più corta di venti lettere non si deve nemmeno cercare');

@@ -87,6 +87,7 @@ function prova() {
     if (!/npm run build/.test(y) || !/git status --porcelain dist/.test(y)) err('pubblica.yml: prima del caricamento servono montaggio, prove e uscite uguali al repository');
     if (/netlify/i.test(y.replace(/^#.*$/gm, ''))) err('pubblica.yml: il fattorino non tocca Netlify');
     if (!/inputs\.versione/.test(y)) err('pubblica.yml: manca il ripristino di una versione precedente');
+    if (!/git merge-base --is-ancestor HEAD FETCH_HEAD/.test(y) || !/if: env\.PRINCIPALE == 'true' && inputs\.versione != ''/.test(y)) err('pubblica.yml: il ripristino sul sito vero deve controllare che la versione appartenga alla storia di main (controllo del 30/11/2026, difetto C-6)');
   }
   /* 5. i lavori di GitHub Actions si leggono: un nome o una descrizione senza apici non contiene «: » né « #»
      (con i due punti seguiti da uno spazio GitHub rifiuta il file intero e il lavoro non parte; dopo « #» il testo

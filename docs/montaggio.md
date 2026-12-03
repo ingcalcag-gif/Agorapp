@@ -42,6 +42,8 @@ Il service worker è ammesso dallo stesso indirizzo (`script-src 'self'`). Una p
 - su `main` carica `dist/pubblica/` e `dist/redazione/` sulle loro zone (variabili `BUNNY_STORAGE_HOST`, `BUNNY_ZONA_PUBBLICA`, `BUNNY_ZONA_REDAZIONE`);
 - su ogni altro ramo li carica in `prove/<ramo>/` della zona di prova (`BUNNY_ZONA_PROVE`), al posto di githack.
 
+Il ripristino («Run workflow» con una versione) lanciato da main controlla prima che il commit chiesto appartenga alla storia di main: un commit di un altro ramo, mai approvato, non si pubblica sul sito vero (libro mastro, § 2.4; controllo del 30/11/2026, difetto C-6).
+
 I file con il numero di versione nell'indirizzo (`?v=…`) si caricano per primi; `index.html`, `sw.js`, `avvisi.json` ed `emergenza.json` per ultimi, e vanno serviti con scadenza breve dalle regole della zona (T-075; da verificare che la cache della zona distingua l'indirizzo con `?v=`, opzione «Query String Vary»). Ripristino: «Run workflow» con `versione` = un commit di `main` già pubblicato. Se qualcosa va storto GitHub scrive a chi ha fatto l'invio o lanciato il lavoro; il Responsabile infrastruttura riceve gli avvisi dei lavori non riusciti impostandolo nel suo profilo GitHub. Nessuna pulizia della cache: servirebbe la chiave dell'account, che il fattorino non ha.
 
 Finché è spento il lavoro si ferma prima del caricamento e lo scrive («Fattorino spento»). Netlify non è toccato: pubblica ancora `main` da `dist/pubblica/` (T-079 lo chiude).

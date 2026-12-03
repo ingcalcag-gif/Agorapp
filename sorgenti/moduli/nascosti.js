@@ -56,16 +56,24 @@
   const lunga = t => normalizza(t).length >= MIN_LETTERE;
 
   /* Cinque parole a caso dall'elenco, senza preferenze: un numero a caso per parola, scartando quelli che darebbero
-     più peso alle prime parole dell'elenco. */
+     più peso alle prime parole dell'elenco. Se le cinque parole insieme hanno meno di venti lettere (con l'elenco di
+     oggi succede una volta su circa 680.000, perché ha parole di tre e di quattro lettere) si ripescano tutte e cinque:
+     una password più corta non supererebbe il controllo del § 2.3 e «Pubblica» fallirebbe (controllo del 30/11/2026,
+     difetto C-7). Ripescare tutte e cinque, e non una sola, non dà più peso a nessuna parola. */
   function genera(elenco, c) {
     c = cripto(c);
     if (!Array.isArray(elenco) || elenco.length < 1024 || elenco.length > 65536) throw errore('elenco');
-    const n = elenco.length, limite = Math.floor(65536 / n) * n, scelte = [];
-    while (scelte.length < PAROLE) {
-      const x = c.getRandomValues(new Uint16Array(1))[0];
-      if (x < limite) scelte.push(elenco[x % n]);
+    const n = elenco.length, limite = Math.floor(65536 / n) * n;
+    for (let giro = 0; giro < 1000; giro++) {
+      const scelte = [];
+      while (scelte.length < PAROLE) {
+        const x = c.getRandomValues(new Uint16Array(1))[0];
+        if (x < limite) scelte.push(elenco[x % n]);
+      }
+      const password = scelte.join(' ');
+      if (lunga(password)) return password;
     }
-    return scelte.join(' ');
+    throw errore('elenco');   // un elenco di sole parole cortissime: non dà mai venti lettere
   }
 
   async function derivaBit(password, sale, giri, c) {
