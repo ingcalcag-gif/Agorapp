@@ -46,7 +46,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { fileLicenze } = require('./licenze.js');
 const { testiPubblicati, metaRiserva, politica } = require('./testi-pubblicati.js');
-const { compattaJs, compattaCss, controlloFinale } = require('./controllo-uscita.js');
+const { compattaJs, compattaCss, controlloFinale, intestazioni } = require('./controllo-uscita.js');
 const { fileAnteprime } = require('./contenuti_esempio.js');
 const VENDOR = require('./vendor/elenco.js');
 
@@ -359,8 +359,11 @@ function completa(file, cfg, quale = 'pubblica') {
   const copia = Object.fromEntries(elenco.map(f => [f, impronta(file[f])]));
 
   let sw = leggi(SORGENTI, 'sw.js');
-  for (const k of ['VERSIONE', 'COPIA', 'PIGRI']) if (!sw.includes('/*@@' + k + '@@*/')) throw new Error('sw.js: manca il segnaposto ' + k);
+  for (const k of ['VERSIONE', 'COPIA', 'PIGRI', 'INTESTAZIONI']) if (!sw.includes('/*@@' + k + '@@*/')) throw new Error('sw.js: manca il segnaposto ' + k);
   sw = sw.replace("/*@@VERSIONE@@*/''", () => JSON.stringify(versione)).replace('/*@@COPIA@@*/{}', () => JSON.stringify(copia)).replace('/*@@PIGRI@@*/[]', () => JSON.stringify(elenco.filter(pigro)));
+  // Le intestazioni di sicurezza di questa app, dal modello (T-060): il service worker le mette sui file che consegna dalla
+  // copia, perché una pagina che arriva dalla copia non passa dal server che le aggiunge (controllo del 30/11/2026, C-1).
+  sw = sw.replace('/*@@INTESTAZIONI@@*/{}', () => JSON.stringify(intestazioni(cfg, quale)));
   // Il service worker resta leggibile (17 KB): le sue prime righe dicono versione e copia, e servono a capire un aggiornamento.
   file['sw.js'] = '/* Service worker montato da sorgenti/build.js (sorgenti/moduli/memoria.js e sorgenti/sw.js): non modificare qui. */\n' + leggi(MODULI, 'memoria.js') + '\n' + sw;
   return file;

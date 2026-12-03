@@ -261,13 +261,20 @@
    - Interruttore d'emergenza: a ogni apertura in rete legge il piccolo file emergenza.json. Se il file dice di scartare
      questa versione, cancella la copia, si toglie di mezzo e fa ricaricare la pagina dalla rete.
 
+   - Intestazioni di sicurezza (libro mastro, § 2.4, «Il codice»; § 3.11; T-060): una pagina consegnata dalla copia non
+     passa dal server, e quindi non riceve le intestazioni che il server aggiunge. Per questo il service worker le mette
+     da sé su ogni file che consegna dalla copia: sono quelle del modello sorgenti/intestazioni.json, con gli indirizzi
+     della configurazione, scritte qui dal montaggio. Così la politica dei contenuti, il divieto di cornice e i limiti
+     ai permessi valgono anche dalla seconda apertura e senza rete (controllo del 30/11/2026, difetto C-1).
+
    Nessun identificativo, nessun conteggio: le richieste sono senza credenziali e senza parametri che dipendano dal telefono.
 
-   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i tre valori qui sotto. */
+   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i quattro valori qui sotto. */
 'use strict';
 const VERSIONE = "017528d";
 const COPIA = {"anteprime/ar.json":"c86fcb1be0","anteprime/en.json":"011850aff4","anteprime/es.json":"55bc214b22","anteprime/fr.json":"0193733a8b","anteprime/it.json":"5246a33ab6","app.css":"3f69aa4310","app.js":"0aa02e167b","config.js":"66072bd3f6","icone/icona-180.png":"a33a35fef8","icone/icona-192.png":"d4aaab45da","icone/icona-512.png":"b6768a69fa","index.html":"ef883c4134","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/0-255.pbf":"f7bb279300","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/256-511.pbf":"1bab33e64d","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/512-767.pbf":"2a33e9ea40","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/768-1023.pbf":"253a66eb43","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/7680-7935.pbf":"9072a9aab7","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/8192-8447.pbf":"87125bebb8","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/8448-8703.pbf":"acb9141e24","lib/caratteri-mappa/dm-sans-v17/DM Sans Italic/8704-8959.pbf":"e2e8c0832b","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/0-255.pbf":"62cd08773f","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/256-511.pbf":"4e6eeca73c","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/512-767.pbf":"ae44f1a5f8","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/768-1023.pbf":"4148875ce7","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/7680-7935.pbf":"5317416ac8","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/8192-8447.pbf":"af3a53c2d4","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/8448-8703.pbf":"eecbbad83f","lib/caratteri-mappa/dm-sans-v17/DM Sans Medium/8704-8959.pbf":"d64c653f83","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/0-255.pbf":"ef444f5a7c","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/256-511.pbf":"b56481ee2a","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/512-767.pbf":"c055363cbc","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/768-1023.pbf":"0bcd2e2772","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/7680-7935.pbf":"223c2931f5","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/8192-8447.pbf":"4de9665c63","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/8448-8703.pbf":"b7254fe37a","lib/caratteri-mappa/dm-sans-v17/DM Sans Regular/8704-8959.pbf":"e68bb91940","lib/caratteri-mappa/dm-sans-v17/OFL.txt":"9af3619033","lib/caratteri/caratteri.css":"0d359f5805","lib/caratteri/dm-sans-v17/OFL.txt":"9af3619033","lib/caratteri/dm-sans-v17/dm-sans-latin-ext-opsz-normal.woff2":"5d18d31d23","lib/caratteri/dm-sans-v17/dm-sans-latin-opsz-normal.woff2":"ca72d2bcea","lib/caratteri/dm-serif-display-v17/OFL.txt":"a3e5cdd67d","lib/caratteri/dm-serif-display-v17/dm-serif-display-latin-400-normal.woff2":"fdf61e20fd","lib/caratteri/dm-serif-display-v17/dm-serif-display-latin-ext-400-normal.woff2":"3af47815d6","lib/jspdf-2.5.1/LICENSE.txt":"2d26bfab8a","lib/jspdf-2.5.1/jspdf.umd.min.js":"98ccf17aa1","lib/maplibre-gl-5.24.0/LICENSE.txt":"ee5fc05a06","lib/maplibre-gl-5.24.0/maplibre-gl.css":"ab1e70d59e","lib/maplibre-gl-5.24.0/maplibre-gl.js":"45a9b07a91","lib/pmtiles-4.5.0/LICENSE.txt":"0371c38f33","lib/pmtiles-4.5.0/pmtiles.js":"caf981bc46","lib/protomaps-basemaps-5.7.2/LICENSE.txt":"74f975cfed","lib/protomaps-basemaps-5.7.2/stile-carta-chiaro.json":"fdbbeab4e1","lib/protomaps-basemaps-5.7.2/stile-carta-scuro.json":"86442de9ba","lib/protomaps-icone-v4/LICENSE.txt":"46d0ca73c1","lib/protomaps-icone-v4/dark.json":"bfac76cf7e","lib/protomaps-icone-v4/dark.png":"8920f68e8f","lib/protomaps-icone-v4/dark@2x.json":"1fb5b123fb","lib/protomaps-icone-v4/dark@2x.png":"6e01b4e366","lib/protomaps-icone-v4/light.json":"bfac76cf7e","lib/protomaps-icone-v4/light.png":"b6a3464091","lib/protomaps-icone-v4/light@2x.json":"1fb5b123fb","lib/protomaps-icone-v4/light@2x.png":"23f6e9df27","licenze/dm-sans.txt":"9af3619033","licenze/dm-serif-display.txt":"a3e5cdd67d","licenze/index.html":"02259d6d4f","licenze/jspdf-avvisi-nel-file.txt":"c458abafd2","licenze/jspdf.txt":"2d26bfab8a","licenze/licenze.css":"a250c27390","licenze/maplibre-gl-js.txt":"ee5fc05a06","licenze/odbl-1.0.txt":"77d2692c3d","licenze/pmtiles.txt":"0371c38f33","licenze/protomaps-basemaps.txt":"74f975cfed","licenze/protomaps-icone.txt":"46d0ca73c1","manifest.webmanifest":"4556e54305","mappa/correzioni.geojson":"b3049ad7a1","moduli.js":"3c8a5458a3","sezioni.js":"3ee397923a","testi/it/condizioni-uso.html":"584abb4316","testi/it/dati-locali.html":"e93274812e","testi/it/informativa.html":"4bdd73cc0c","testi/it/note-legali.html":"6728dc6894","testi/testi.css":"4662af946a","traduzioni.js":"04b7605e7f"};      // {percorso: impronta} di ogni file dell'app
 const PIGRI = [];      // file che si conservano solo quando servono (dal blocco 10 nessuno)
+const INTESTAZIONI = {"Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests","Strict-Transport-Security":"max-age=31536000; includeSubDomains","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin","Permissions-Policy":"geolocation=(self), camera=(), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), browsing-topics=()","tdm-reservation":"1"};   // le intestazioni di sicurezza di questa app (sorgenti/intestazioni.json)
 
 const BASE = new URL('./', self.location.href).href;
 const PERCORSO_BASE = new URL(BASE).pathname;
@@ -289,6 +296,21 @@ async function impronta(dati) {
 const TIPI = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json',
   geojson: 'application/geo+json', txt: 'text/plain; charset=utf-8', png: 'image/png', svg: 'image/svg+xml', pbf: 'application/x-protobuf', woff2: 'font/woff2' };
 const tipo = p => TIPI[p.slice(p.lastIndexOf('.') + 1)] || 'application/octet-stream';
+
+/* Le intestazioni di sicurezza per i file consegnati dalla copia. Su un indirizzo non cifrato (succede solo nelle prove,
+   sul server locale) si toglie «upgrade-insecure-requests», che porterebbe su https richieste che lì non esistono. */
+const SICURE = (() => {
+  const h = Object.assign({}, INTESTAZIONI), csp = 'Content-Security-Policy';
+  if (self.location.protocol !== 'https:' && h[csp]) h[csp] = h[csp].replace(/;\s*upgrade-insecure-requests/, '');
+  return h;
+})();
+/* Lo stesso file, con le intestazioni di sicurezza: così esce dalla copia ogni risposta, anche quelle conservate da una
+   versione precedente del service worker. */
+function conIntestazioni(r) {
+  const h = new Headers(r.headers);
+  for (const k of Object.keys(SICURE)) h.set(k, SICURE[k]);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 
 /* Perché un file non è entrato nella copia: motivo «rete» (non arriva), «risposta» (il server risponde n), «impronta»
    (non è il file di questa versione), «altrove» (il server rimanda a un altro sito). */
@@ -371,8 +393,8 @@ self.addEventListener('fetch', ev => {
   ev.respondWith((async () => {
     const c = await copia();
     const pronta = c && await c.match(chiave(p));
-    if (pronta) return pronta;
-    if (c) { try { return await prendi(c, p); } catch (e) { /* si prova la rete così com'è */ } }
+    if (pronta) return conIntestazioni(pronta);
+    if (c) { try { return conIntestazioni(await prendi(c, p)); } catch (e) { /* si prova la rete così com'è */ } }
     return fetch(r);
   })());
   if (r.mode === 'navigate') ev.waitUntil(emergenza());

@@ -25,6 +25,10 @@ Calendario, Off-Grid e preferenze stanno già sul telefono (T-026). Senza rete n
 - **Numero di versione.** Sette caratteri ricavati dal contenuto di tutti i file dell'app. Sta nella pagina (`data-versione`), nel service worker e in Impostazioni, in fondo («Versione …»).
 - **Niente che riconosca il telefono.** Richieste senza credenziali e senza parametri che dipendano dal telefono; nessun conteggio.
 
+### Le intestazioni di sicurezza sui file della copia
+
+Un file che il telefono riapre dalla copia non passa dal server: non riceve quindi le intestazioni di sicurezza che il server aggiunge (libro mastro, § 2.4, «Il codice»; § 3.11; `docs/montaggio.md`). Il service worker le mette da sé su ogni file che consegna dalla copia: sono quelle del modello `sorgenti/intestazioni.json` per quell'app, con gli indirizzi della configurazione, scritte in `sw.js` dal montaggio. Valgono anche per i file conservati da una versione precedente del service worker, perché si aggiungono alla consegna e non al momento in cui il file entra nella copia. Su un indirizzo non cifrato, cioè soltanto nelle prove sul server locale, si toglie `upgrade-insecure-requests`.
+
 ## Interruttore d'emergenza
 
 `sorgenti/emergenza.json` si pubblica con l'app come `emergenza.json`. Di norma contiene `{"scarta": []}`.

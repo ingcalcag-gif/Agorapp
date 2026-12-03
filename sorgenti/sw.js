@@ -19,13 +19,20 @@
    - Interruttore d'emergenza: a ogni apertura in rete legge il piccolo file emergenza.json. Se il file dice di scartare
      questa versione, cancella la copia, si toglie di mezzo e fa ricaricare la pagina dalla rete.
 
+   - Intestazioni di sicurezza (libro mastro, § 2.4, «Il codice»; § 3.11; T-060): una pagina consegnata dalla copia non
+     passa dal server, e quindi non riceve le intestazioni che il server aggiunge. Per questo il service worker le mette
+     da sé su ogni file che consegna dalla copia: sono quelle del modello sorgenti/intestazioni.json, con gli indirizzi
+     della configurazione, scritte qui dal montaggio. Così la politica dei contenuti, il divieto di cornice e i limiti
+     ai permessi valgono anche dalla seconda apertura e senza rete (controllo del 30/11/2026, difetto C-1).
+
    Nessun identificativo, nessun conteggio: le richieste sono senza credenziali e senza parametri che dipendano dal telefono.
 
-   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i tre valori qui sotto. */
+   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i quattro valori qui sotto. */
 'use strict';
 const VERSIONE = /*@@VERSIONE@@*/'';
 const COPIA = /*@@COPIA@@*/{};      // {percorso: impronta} di ogni file dell'app
 const PIGRI = /*@@PIGRI@@*/[];      // file che si conservano solo quando servono (dal blocco 10 nessuno)
+const INTESTAZIONI = /*@@INTESTAZIONI@@*/{};   // le intestazioni di sicurezza di questa app (sorgenti/intestazioni.json)
 
 const BASE = new URL('./', self.location.href).href;
 const PERCORSO_BASE = new URL(BASE).pathname;
@@ -47,6 +54,21 @@ async function impronta(dati) {
 const TIPI = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json',
   geojson: 'application/geo+json', txt: 'text/plain; charset=utf-8', png: 'image/png', svg: 'image/svg+xml', pbf: 'application/x-protobuf', woff2: 'font/woff2' };
 const tipo = p => TIPI[p.slice(p.lastIndexOf('.') + 1)] || 'application/octet-stream';
+
+/* Le intestazioni di sicurezza per i file consegnati dalla copia. Su un indirizzo non cifrato (succede solo nelle prove,
+   sul server locale) si toglie «upgrade-insecure-requests», che porterebbe su https richieste che lì non esistono. */
+const SICURE = (() => {
+  const h = Object.assign({}, INTESTAZIONI), csp = 'Content-Security-Policy';
+  if (self.location.protocol !== 'https:' && h[csp]) h[csp] = h[csp].replace(/;\s*upgrade-insecure-requests/, '');
+  return h;
+})();
+/* Lo stesso file, con le intestazioni di sicurezza: così esce dalla copia ogni risposta, anche quelle conservate da una
+   versione precedente del service worker. */
+function conIntestazioni(r) {
+  const h = new Headers(r.headers);
+  for (const k of Object.keys(SICURE)) h.set(k, SICURE[k]);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 
 /* Perché un file non è entrato nella copia: motivo «rete» (non arriva), «risposta» (il server risponde n), «impronta»
    (non è il file di questa versione), «altrove» (il server rimanda a un altro sito). */
@@ -129,8 +151,8 @@ self.addEventListener('fetch', ev => {
   ev.respondWith((async () => {
     const c = await copia();
     const pronta = c && await c.match(chiave(p));
-    if (pronta) return pronta;
-    if (c) { try { return await prendi(c, p); } catch (e) { /* si prova la rete così com'è */ } }
+    if (pronta) return conIntestazioni(pronta);
+    if (c) { try { return conIntestazioni(await prendi(c, p)); } catch (e) { /* si prova la rete così com'è */ } }
     return fetch(r);
   })());
   if (r.mode === 'navigate') ev.waitUntil(emergenza());

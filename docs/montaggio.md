@@ -33,7 +33,7 @@ Modello in `sorgenti/intestazioni.json`, una voce per app; i segnaposto `{indiri
 | tdm-reservation (pubblica) | `1` | Riserva dell'estrazione nell'intestazione (T-056) |
 | X-Robots-Tag (redazione) | `noindex, nofollow` | L'app della redazione non si indicizza |
 
-Il service worker è ammesso dallo stesso indirizzo (`script-src 'self'`). La prova nel browser `prove/browser/intestazioni.js` serve le due app compattate con queste intestazioni (tolta solo `upgrade-insecure-requests`, perché il server di prova è http) e usa le schermate principali, il PDF del calendario e gli strumenti della redazione: nessuna violazione.
+Il service worker è ammesso dallo stesso indirizzo (`script-src 'self'`). Una pagina che il telefono riapre dalla copia dell'app non passa dal server, e quindi non riceverebbe le intestazioni che il server aggiunge: per questo il montaggio scrive le intestazioni del modello anche dentro `sw.js`, e il service worker le mette su ogni file che consegna dalla copia (pagina dell'app, pagine dei testi, licenze). Su Bunny il modello va attivato lo stesso (T-075): vale per la prima apertura e per tutto ciò che non passa dalla copia. Chi cambia il modello rimonta: le due sedi restano uguali, e `prove/senza-rete.js` lo controlla (controllo del 30/11/2026, difetto C-1: prima di questa correzione, dalla seconda apertura la pagina arrivava senza nessuna intestazione di sicurezza). La prova nel browser `prove/browser/intestazioni.js` serve le due app compattate con queste intestazioni (tolta solo `upgrade-insecure-requests`, perché il server di prova è http) e usa le schermate principali, il PDF del calendario e gli strumenti della redazione: nessuna violazione.
 
 ## Il fattorino (T-061)
 
@@ -50,4 +50,5 @@ Finché è spento il lavoro si ferma prima del caricamento e lo scrive («Fattor
 
 - `prove/montaggio.js`: uscite compattate con gli avvisi di licenza, controllo finale (sei casi fermati), modello delle intestazioni, pagina senza codice scritto dentro, fattorino spento con un solo segreto, nomi e descrizioni dei lavori di GitHub Actions che GitHub sa leggere (senza apici niente «: » né « #»: il 27/11/2026 il nome di un passo di `prove.yml` con «compattare: T-060» ha fatto rifiutare il file intero, e il lavoro «Prove» non partiva).
 - `prove/browser/intestazioni.js`: le due app compattate funzionano con le intestazioni del modello.
+- `prove/senza-rete.js` e `prove/browser/senza-rete.js`: le intestazioni scritte in `sw.js` sono quelle del modello; la pagina dell'app, una pagina di testo e la pagina delle licenze consegnate dalla copia le portano, uno script scritto nella pagina resta bloccato e in tutta la prova senza rete nulla dell'app resta bloccato dalla politica dei contenuti.
 - Tutte le altre prove nel browser girano sulle uscite compattate.

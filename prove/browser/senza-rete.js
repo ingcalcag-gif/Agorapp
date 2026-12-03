@@ -52,6 +52,11 @@ async function prova() {
     const p = await ctx.newPage();
     const errori = []; p.on('pageerror', x => errori.push(x.message));
     p.setDefaultNavigationTimeout(60000);   // su una macchina lenta la prima apertura dopo un aggiornamento può richiedere tempo
+    /* le violazioni della politica dei contenuti, raccolte per tutta la prova: con le intestazioni che il service worker
+       mette sui file della copia nulla dell'app deve restare bloccato (controllo del 30/11/2026, difetto C-1) */
+    const violazioni = [];
+    await p.exposeFunction('__violazione', x => { violazioni.push(String(x)); });
+    await p.addInitScript(() => document.addEventListener('securitypolicyviolation', v => { try { window.__violazione(v.effectiveDirective + ' ' + (v.blockedURI || '') + ' ' + (v.sourceFile || '').split('/').pop() + ':' + v.lineNumber); } catch (x) { /* la pagina sta cambiando */ } }));
     await p.addInitScript(() => { let ml; Object.defineProperty(window, 'maplibregl', { configurable: true, get() { return ml; },
       set(v) { const C = v.Map; v.Map = function (...a) { const m = new C(...a); window.__mappaProva = m; return m; }; v.Map.prototype = C.prototype; ml = v; } }); });
     const apriApp = async () => { await p.goto(s.url + 'index.html'); await p.waitForSelector('[data-az="elenco"]'); };
@@ -96,6 +101,29 @@ async function prova() {
     const estranee = Object.keys(c1).filter(n => !['dl_app', 'dl_mappa', 'dl_archivio'].includes(n));
     if (estranee.length) err('nella memoria per i file ci sono voci fuori elenco: ' + estranee.join(', '));
     e.note.push(`versione ${vA}: ${attesi.length} file nella copia dell'app (un file richiesto ${richiesteCapriccioso} volte dopo un 503); la guida ha mostrato la preparazione e poi «pronta»; sul telefono anche ${c1.dl_mappa || 0} file della mappa e ${c1.dl_archivio || 0} dell'archivio degli eventi`);
+
+    /* ---------- 1-bis. le intestazioni di sicurezza sui file consegnati dalla copia (difetto C-1) ----------
+       Il server di prova non dà nessuna intestazione di sicurezza: qui arrivano soltanto dal service worker. */
+    const SICURE = ['content-security-policy', 'x-frame-options', 'permissions-policy', 'cross-origin-opener-policy', 'referrer-policy', 'x-content-type-options'];
+    const controllaIntestazioni = async (r, che) => {
+      const h = r ? r.headers() : {};
+      if (!r || !r.fromServiceWorker()) { err(che + ': non arriva dalla copia del service worker'); return; }
+      for (const k of SICURE) if (!h[k]) err(che + ', consegnata dalla copia: manca l\'intestazione ' + k);
+      if (!/default-src 'none'/.test(h['content-security-policy'] || '') || !/script-src 'self'/.test(h['content-security-policy'] || '') || !/frame-ancestors 'none'/.test(h['content-security-policy'] || '')) err(che + ', consegnata dalla copia: la politica dei contenuti non è quella del modello');
+    };
+    /* la prova pratica: uno script scritto nella pagina non deve partire (il tentativo lascia una violazione, che si toglie dal conto) */
+    const scriptScrittoParte = async () => { const v = await p.evaluate(() => new Promise(ok => { window.__c1 = 0; const s = document.createElement('script'); s.textContent = 'window.__c1 = 1'; document.head.appendChild(s); setTimeout(() => ok(window.__c1), 250); }));
+      await pausa(150); for (let i = violazioni.length - 1; i >= 0; i--) if (/^script-src(-elem)? inline/.test(violazioni[i])) violazioni.splice(i, 1); return !!v; };
+    await controllaIntestazioni(await p.reload(), 'la pagina dell\'app alla seconda apertura');
+    await p.waitForSelector('[data-az="elenco"]');
+    if (await scriptScrittoParte()) err('nella pagina consegnata dalla copia uno script scritto nella pagina parte: la politica dei contenuti non è attiva');
+    if (!(await eventiCaricati(p, 3))) err('con le intestazioni di sicurezza della copia gli eventi della zona non arrivano');
+    if (!(await aspetta(() => p.evaluate(() => { const m = window.__mappaProva; return !!m && m.isStyleLoaded() && m.querySourceFeatures('protomaps', { sourceLayer: 'roads' }).length > 0; }), 15000))) err('con le intestazioni di sicurezza della copia la mappa non si disegna');
+    await controllaIntestazioni(await p.goto(s.url + 'testi/it/note-legali.html'), 'la pagina di testo delle note legali');
+    if (await scriptScrittoParte()) err('nella pagina di testo consegnata dalla copia uno script scritto nella pagina parte');
+    await controllaIntestazioni(await p.goto(s.url + 'licenze/index.html'), 'la pagina delle licenze');
+    await apriApp();
+    e.note.push('i file consegnati dalla copia portano le intestazioni di sicurezza del modello (pagina dell\'app, pagina di testo, licenze); uno script scritto nella pagina resta bloccato');
 
     /* ---------- 2. senza rete ---------- */
     await ctx.setOffline(true);
@@ -178,6 +206,7 @@ async function prova() {
     const dati = await p.evaluate(() => ({ og: window.AGR.eventi().length, cal: window.AGR.salvati.has('prova-og-senza-rete') }));
     if (dati.og !== 1 || !dati.cal) err('l\'interruttore d\'emergenza ha toccato gli Off-Grid o il calendario della persona');
     e.note.push('interruttore d\'emergenza: copia cancellata, service worker tolto, app ricaricata dalla rete; Off-Grid e calendario intatti');
+    if (violazioni.length) err('con le intestazioni di sicurezza della copia qualcosa dell\'app è rimasto bloccato: ' + [...new Set(violazioni)].slice(0, 6).join(' | '));
   } finally { await browser.close(); }
 
   /* ---------- 6. un telefono nuovo, con un file sbagliato ---------- */

@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { RADICE, DIST, USCITE, elencaFile, esito, eseguiDaSola, config } = require('./comune.js');
+const { intestazioni } = require('../sorgenti/controllo-uscita.js');
 
 const SORGENTI = path.join(RADICE, 'sorgenti');
 const LOCALE = require(path.join(SORGENTI, 'moduli', 'mappa-locale.js'));
@@ -77,7 +78,14 @@ async function prova() {
     for (const f of attesi) if (f in copia && copia[f] !== impronta(leggi(f))) err(qui + 'sw.js: impronta sbagliata per ' + f);
     if (!/^[0-9a-f]{7}$/.test(versione)) err(qui + 'sw.js: numero di versione mancante');
     if ((pagina.match(/data-versione="([^"]*)"/) || [])[1] !== versione) err(qui + 'il numero di versione della pagina non è quello del service worker');
-    if (/https?:\/\/(?!\$)/.test(sw.replace(/\/\*[\s\S]*?\*\//g, ''))) err(qui + 'sw.js: contiene un indirizzo scritto per esteso; il service worker lavora solo sui file dell\'app');
+    /* Le intestazioni di sicurezza che il service worker mette sui file consegnati dalla copia sono quelle del modello
+       (sorgenti/intestazioni.json) per questa app: una pagina che arriva dalla copia non passa dal server che le aggiunge
+       (controllo del 30/11/2026, difetto C-1). La riga che le contiene nomina gli indirizzi ammessi dalla politica dei
+       contenuti: non sono indirizzi che il service worker contatta, e la ricerca qui sotto non la guarda. */
+    let intSw = null; try { intSw = JSON.parse((sw.match(/^const INTESTAZIONI = (\{.*\});/m) || [])[1] || 'null'); } catch (x) { intSw = null; }
+    if (!intSw || JSON.stringify(intSw) !== JSON.stringify(intestazioni(cfg, u))) err(qui + 'sw.js: le intestazioni di sicurezza per i file della copia non sono quelle del modello sorgenti/intestazioni.json');
+    if (!/if \(pronta\) return conIntestazioni\(pronta\);/.test(sw) || !/return conIntestazioni\(await prendi\(c, p\)\);/.test(sw)) err(qui + 'sw.js: un file consegnato dalla copia esce senza le intestazioni di sicurezza');
+    if (/https?:\/\/(?!\$)/.test(sw.replace(/^const INTESTAZIONI = .*$/m, '').replace(/\/\*[\s\S]*?\*\//g, ''))) err(qui + 'sw.js: contiene un indirizzo scritto per esteso; il service worker lavora solo sui file dell\'app');
     if (/importScripts|indexedDB|localStorage|document\.cookie|navigator\.sendBeacon|XMLHttpRequest/.test(sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/strumento\('[a-zA-Z]+'\)/g, ''))) err(qui + 'sw.js: usa uno strumento che non gli serve');
     const em = JSON.parse(leggi('emergenza.json').toString('utf8'));
     if (!Array.isArray(em.scarta) || em.scarta.length) err(qui + 'emergenza.json: l\'interruttore d\'emergenza deve partire spento ({"scarta": []})');
