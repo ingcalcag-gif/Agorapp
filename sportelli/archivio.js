@@ -199,9 +199,13 @@
       if ((chiavi.revocate || []).some(k => k.impronta === imp)) return no(403, 'revocata');
       const nota = (chiavi.ammesse || []).find(k => k.impronta === imp);
       if (!nota) return no(403, 'sconosciuto');
-      const tentativi = await leggiJson(F.tentativi, {}, true), mio = tentativi[imp] || { errori: [] };
-      if (mio.fermo_fino > t) return no(429, 'fermo', { fino: iso(mio.fermo_fino) });
+      /* Prima la firma, poi il fermo (controllo del 30/11/2026, difetto C-3): un pacchetto con la firma giusta passa
+         sempre, e il fermo vale soltanto per i pacchetti con la firma sbagliata. Prima il fermo fermava anche la firma
+         giusta: chi conosceva l'impronta di un dispositivo, che non è un segreto, poteva chiudergli la porta con cinque
+         pacchetti finti ogni quarto d'ora. */
       if (!(await P.verifica(p, nota.pubblica, cripto))) {
+        const tentativi = await leggiJson(F.tentativi, {}, true), mio = tentativi[imp] || { errori: [] };
+        if (mio.fermo_fino > t) return no(429, 'fermo', { fino: iso(mio.fermo_fino) });
         mio.errori = (mio.errori || []).filter(x => x > t - QUARTO_MS).concat([t]);
         const fermo = mio.errori.length >= TENTATIVI;
         if (fermo) { mio.fermo_fino = t + FERMO_MS; mio.errori = []; }

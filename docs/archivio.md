@@ -38,7 +38,7 @@ Un registro scritto con le maiuscole sbagliate si riconosce e si deposita con il
 
 ## Lo sportello dell'archivio
 
-Una sola porta, firmata, con il pacchetto e le regole dello sportello di pubblicazione (`docs/sportello-pubblicazione.md`): cinque minuti; cinque firme sbagliate in un quarto d'ora fermano quel dispositivo per quindici minuti; gli estranei sono rifiutati subito. Ogni sportello rifiuta le operazioni degli altri (`operazione`).
+Una sola porta, firmata, con il pacchetto e le regole dello sportello di pubblicazione (`docs/sportello-pubblicazione.md`): cinque minuti; cinque firme sbagliate in un quarto d'ora fermano quel dispositivo per quindici minuti (soltanto i pacchetti con la firma sbagliata: la firma giusta passa sempre); gli estranei sono rifiutati subito. Ogni sportello rifiuta le operazioni degli altri (`operazione`).
 
 | Operazione | Che cosa fa |
 | --- | --- |

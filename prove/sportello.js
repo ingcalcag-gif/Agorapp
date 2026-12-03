@@ -106,11 +106,14 @@ async function prova() {
   const falso = async () => { const p = await D1.forma({ operazione: 'scrivi', pubblica: [ev('falso')] }); p.contenuto = p.contenuto.replace('falso', 'falsi'); return JSON.stringify(p); };
   const esiti = []; for (let i = 0; i < S.TENTATIVI; i++) { r = await sp.ricevi(await falso()); esiti.push(r.stato + ' ' + r.corpo.motivo); }
   if (esiti.join(',') !== '401 firma,401 firma,401 firma,401 firma,429 fermo') err('tentativi errati: attesi quattro rifiuti e poi il fermo, avuti ' + esiti.join(','));
-  r = await manda(D1, { operazione: 'stato' }); if (r.stato !== 429 || r.corpo.motivo !== 'fermo' || !r.corpo.fino) err('dopo cinque firme sbagliate il dispositivo doveva restare fermo: ' + JSON.stringify(r));
+  /* il fermo vale per le firme sbagliate; il dispositivo vero, con la firma giusta, passa sempre (controllo del 30/11/2026, difetto C-3) */
+  r = await sp.ricevi(await falso()); if (r.stato !== 429 || r.corpo.motivo !== 'fermo' || !r.corpo.fino) err('dopo cinque firme sbagliate un\'altra firma sbagliata doveva trovare lo sportello fermo: ' + JSON.stringify(r));
+  r = await manda(D1, { operazione: 'stato' }); if (r.stato !== 200) err('durante il fermo il dispositivo vero, con la firma giusta, doveva passare lo stesso (chi conosce la sua impronta non deve potergli chiudere la porta): ' + JSON.stringify(r));
   r = await manda(D2, { operazione: 'stato' }); if (r.stato !== 200) err('il fermo di un dispositivo non deve fermare gli altri: ' + JSON.stringify(r));
   if (titoliPubblici().some(x => /fals/.test(x))) err('un pacchetto con la firma sbagliata ha scritto nell\'archivio');
   t += S.FERMO_MS + 1000;
-  r = await manda(D1, { operazione: 'stato' }); if (r.stato !== 200) err('passato il quarto d\'ora il dispositivo doveva tornare a pubblicare: ' + JSON.stringify(r));
+  r = await sp.ricevi(await falso()); if (r.stato !== 401 || r.corpo.motivo !== 'firma') err('passato il quarto d\'ora una firma sbagliata doveva tornare a essere un rifiuto semplice, da contare da capo: ' + JSON.stringify(r));
+  r = await manda(D1, { operazione: 'stato' }); if (r.stato !== 200) err('passato il quarto d\'ora il dispositivo doveva pubblicare come prima: ' + JSON.stringify(r));
 
   /* 6 */
   const indicePrima = dep.m.get(S.PUB + 'indice.json');
@@ -335,7 +338,7 @@ async function prova() {
   }
 
   e.note.push('file riservati illeggibili (elenco degli eventi, contatore dei codici, elenco dello storico, chiavi ammesse): pubblicazione rifiutata con il nome del file, nulla scritto; ripristino dell\'ultima copia riuscito; file di servizio rovinati ripartiti da vuoti');
-  e.note.push('finestra di ' + P.FINESTRA_MS / 6e4 + ' minuti; ' + S.TENTATIVI + ' firme sbagliate in ' + S.QUARTO_MS / 6e4 + ' minuti, poi ' + S.FERMO_MS / 6e4 + ' minuti di silenzio per quel dispositivo; copie nello storico della prova: ' + [...dep.m.keys()].filter(k => k.startsWith(S.RIS + 'storico/copie/')).length);
+  e.note.push('finestra di ' + P.FINESTRA_MS / 6e4 + ' minuti; ' + S.TENTATIVI + ' firme sbagliate in ' + S.QUARTO_MS / 6e4 + ' minuti, poi ' + S.FERMO_MS / 6e4 + ' minuti di silenzio per le firme sbagliate di quel dispositivo (la firma giusta passa sempre); copie nello storico della prova: ' + [...dep.m.keys()].filter(k => k.startsWith(S.RIS + 'storico/copie/')).length);
   return e;
 }
 

@@ -43,10 +43,9 @@ Nell'ordine:
 
 1. il pacchetto ha la forma giusta, altrimenti è rifiutato;
 2. il dispositivo è tra quelli ammessi e non è revocato, altrimenti è rifiutato subito, senza contare nulla;
-3. il dispositivo non è fermo per troppi tentativi errati;
-4. la firma è quella della chiave pubblica consegnata per quel dispositivo; una firma sbagliata si conta: alla quinta in un quarto d'ora lo sportello non risponde a quel dispositivo per quindici minuti;
-5. il pacchetto è stato firmato non più di cinque minuti prima o dopo l'ora dello sportello;
-6. il numero non è già stato ricevuto.
+3. la firma è quella della chiave pubblica consegnata per quel dispositivo. Una firma sbagliata si conta: alla quinta in un quarto d'ora lo sportello non risponde più, per quindici minuti, ai pacchetti con la firma sbagliata a nome di quel dispositivo (motivo `fermo`). Un pacchetto con la firma giusta passa sempre, anche durante il fermo: prima il fermo veniva controllato prima della firma, e chi conosceva l'impronta di un dispositivo, che non è un segreto, poteva chiudergli la porta con cinque pacchetti finti ogni quarto d'ora (controllo del 30/11/2026, difetto C-3);
+4. il pacchetto è stato firmato non più di cinque minuti prima o dopo l'ora dello sportello;
+5. il numero non è già stato ricevuto.
 
 I numeri (cinque minuti; cinque tentativi, un quarto d'ora, quindici minuti, contati per dispositivo) sono la decisione del 23/11/2026. Lo sportello riceve soltanto il testo del pacchetto: non legge e non conserva l'indirizzo di chi lo manda. Chi non è un dispositivo ammesso non può chiudere la porta agli altri.
 

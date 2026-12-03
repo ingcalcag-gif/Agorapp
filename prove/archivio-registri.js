@@ -181,6 +181,9 @@ async function prova() {
   const esiti = []; for (let i = 0; i < 5; i++) { r = await sa.ricevi(await falso()); esiti.push(r.stato + ' ' + r.corpo.motivo); }
   if (esiti.join(',') !== '401 firma,401 firma,401 firma,401 firma,429 fermo') err('tentativi errati: attesi quattro rifiuti e poi il fermo, avuti ' + esiti.join(','));
   if (![...dep.m.keys()].includes('riservato/archivio/file/' + REG26 + '.json')) err('un pacchetto con la firma sbagliata non deve togliere nulla');
+  /* durante il fermo la firma giusta passa lo stesso (controllo del 30/11/2026, difetto C-3) */
+  r = await sa.ricevi(await falso()); if (r.stato !== 429 || r.corpo.motivo !== 'fermo') err('dopo cinque firme sbagliate un\'altra firma sbagliata doveva trovare lo sportello fermo: ' + JSON.stringify(r.corpo));
+  r = await manda(D1, { operazione: 'elenca' }); if (r.stato !== 200) err('durante il fermo il dispositivo vero, con la firma giusta, doveva passare lo stesso: ' + JSON.stringify(r.corpo));
   t += 16 * 6e4;
   const fuori = [...dep.m.keys()].filter(k => !k.startsWith('riservato/') && !k.startsWith('pubblico/'));
   if (fuori.length) err('file fuori dalle zone: ' + fuori.join(', '));

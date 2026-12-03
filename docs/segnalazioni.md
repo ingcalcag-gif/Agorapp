@@ -38,7 +38,7 @@ Due porte, nello stesso indirizzo.
 | Firmata | pacchetto con `operazione: "segnalazioni"` | Restituisce le buste depositate, chiuse |
 | Firmata | pacchetto con `operazione: "presa", nomi` | Toglie le segnalazioni prese in carico |
 
-La porta firmata usa il pacchetto e le regole dello sportello di pubblicazione (`docs/sportello-pubblicazione.md`): cinque minuti, cinque firme sbagliate in un quarto d'ora fermano quel dispositivo per quindici minuti, gli estranei sono rifiutati subito. Ognuno dei due sportelli rifiuta le operazioni dell'altro (`operazione`).
+La porta firmata usa il pacchetto e le regole dello sportello di pubblicazione (`docs/sportello-pubblicazione.md`): cinque minuti, cinque firme sbagliate in un quarto d'ora fermano quel dispositivo per quindici minuti (soltanto i pacchetti con la firma sbagliata: la firma giusta passa sempre), gli estranei sono rifiutati subito. Ognuno dei due sportelli rifiuta le operazioni dell'altro (`operazione`).
 
 I motivi di rifiuto: `chiuso`, `forma`, `tempo`, `compito`, `ripetuto`, `troppe` (limite o sportello pieno), `presa`; alla porta firmata anche `operazione`, `sconosciuto`, `revocata`, `fermo`, `firma`.
 
