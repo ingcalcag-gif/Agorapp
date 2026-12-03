@@ -35,6 +35,7 @@ function errorePb(e){
     copia:() => tr('Lo sportello non trova questa copia.'),
     impronta:() => tr('Lo sportello ha rifiutato la password: è già usata da un altro evento nascosto, oppure non è quella dell’evento da correggere.'),
     nascosto:() => tr('Lo sportello ha rifiutato l’evento nascosto: il file cifrato non è nella forma attesa, oppure un evento nascosto e uno pubblico hanno lo stesso identificativo.'),
+    illeggibile:() => tr('Lo sportello non riesce a leggere un suo file riservato ({f}) e si è fermato senza scrivere nulla. Finché il file non è rimesso a posto lo sportello non pubblica.',{f:c.file||''}),
     rete:() => tr('Lo sportello non risponde: controlla la connessione e riprova.'),
     assente:() => tr('Su questo indirizzo non c’è uno sportello a cui consegnare i pacchetti.')
   };

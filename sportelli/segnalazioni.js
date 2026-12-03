@@ -61,7 +61,20 @@
     const cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
     const L = Object.assign({}, LIMITI, o.limiti || {});
     if (!dep) throw new Error('sportello delle segnalazioni: manca il deposito');
-    async function leggiJson(p, d) { const t = await dep.leggi(p); if (t == null) return d; try { return JSON.parse(t); } catch (e) { return d; } }
+    /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
+       dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
+       da vuoto. Prima, con l'elenco degli eventi rovinato, la pubblicazione seguente toglieva dall'archivio tutti gli altri
+       eventi, e con il contatore rovinato un codice già dato tornava a un altro evento (controllo del 30/11/2026, difetto
+       C-4). «tollera» vale soltanto per i file di servizio che durano poco (gli istanti di arrivo dell'ultimo giorno, i compiti già usati, i numeri dei pacchetti già ricevuti e i tentativi errati):
+       rovinati, ripartono da vuoti, perché fermarsi lì chiuderebbe lo sportello a tutti per un danno che passa da sé. */
+    function illeggibile(p) { const e = new Error('sportello: file riservato illeggibile ' + p); e.illeggibile = p; return e; }
+    async function leggiJson(p, d, tollera) {
+      const t = await dep.leggi(p); if (t == null) return d;
+      let v; try { v = JSON.parse(t); } catch (e) { if (tollera) return d; throw illeggibile(p); }
+      const oggetto = !!v && typeof v === 'object', giusta = Array.isArray(d) ? Array.isArray(v) : oggetto && !Array.isArray(v);
+      if (!giusta) { if (tollera) return d; throw illeggibile(p); }
+      return v;
+    }
     const scriviJson = (p, v) => dep.scrivi(p, JSON.stringify(v));
     const risposta = (stato, corpo) => ({ stato, corpo: Object.assign({ sportello: 'segnalazioni', v: VERSIONE, ora: iso(ora()) }, corpo) });
     const no = (stato, motivo, extra) => risposta(stato, Object.assign({ esito: 'rifiutato', motivo }, extra || {}));
@@ -90,11 +103,11 @@
       if (typeof c.quando !== 'string' || !Number.isFinite(q) || Math.abs(t - q) > COMPITO_MS) return no(400, 'tempo');
       if (!S.verificaCompito(b, c, L.bit)) return no(400, 'compito');
       /* un compito risolto vale una volta sola: si tiene l'impronta della busta per il tempo in cui l'ora del compito vale */
-      const compiti = await leggiJson(F.compiti, {}), imp = S.improntaBusta(b);
+      const compiti = await leggiJson(F.compiti, {}, true), imp = S.improntaBusta(b);
       for (const x of Object.keys(compiti)) if (!(compiti[x] > t - 2 * COMPITO_MS)) delete compiti[x];
       if (compiti[imp]) return no(409, 'ripetuto');
       /* il limite uguale per tutti: soltanto gli istanti di arrivo dell'ultimo giorno, di nessuno in particolare */
-      const conti = await leggiJson(F.conti, {}), arrivi = (Array.isArray(conti.arrivi) ? conti.arrivi : []).filter(x => typeof x === 'number' && x > t - GIORNO_MS);
+      const conti = await leggiJson(F.conti, {}, true), arrivi = (Array.isArray(conti.arrivi) ? conti.arrivi : []).filter(x => typeof x === 'number' && x > t - GIORNO_MS);
       if (arrivi.filter(x => x > t - ORA_MS).length >= L.ora || arrivi.length >= L.giorno) return no(429, 'troppe');
       if ((await dep.elenca(F.arrivate)).length >= L.attesa) return no(429, 'troppe');
       const casuale = Array.from(cripto.getRandomValues(new Uint8Array(4)), x => x.toString(16).padStart(2, '0')).join('');
@@ -111,7 +124,7 @@
         const nomi = (await dep.elenca(F.arrivate)).map(x => x.slice(F.arrivate.length).replace(/\.json$/, '')).filter(n => NOME.test(n)).sort();
         const lista = [];
         for (const n of nomi.slice(0, L.attesa)) {
-          const x = await leggiJson(F.arrivate + n + '.json', null);
+          const x = await leggiJson(F.arrivate + n + '.json', null, true);   // una busta rovinata non ferma la lettura delle altre
           if (x && x.tipo === TIPO_ARRIVATA && x.nome === n && S.bustaValida(x.busta)) lista.push({ nome: n, arrivo: x.arrivo, busta: x.busta });
         }
         return { segnalazioni: lista };
@@ -132,7 +145,7 @@
       if ((chiavi.revocate || []).some(k => k.impronta === imp)) return no(403, 'revocata');
       const nota = (chiavi.ammesse || []).find(k => k.impronta === imp);
       if (!nota) return no(403, 'sconosciuto');
-      const tentativi = await leggiJson(F.tentativi, {}), mio = tentativi[imp] || { errori: [] };
+      const tentativi = await leggiJson(F.tentativi, {}, true), mio = tentativi[imp] || { errori: [] };
       if (mio.fermo_fino > t) return no(429, 'fermo', { fino: iso(mio.fermo_fino) });
       if (!(await P.verifica(p, nota.pubblica, cripto))) {
         mio.errori = (mio.errori || []).filter(x => x > t - QUARTO_MS).concat([t]);
@@ -142,7 +155,7 @@
         return fermo ? no(429, 'fermo', { fino: iso(mio.fermo_fino) }) : no(401, 'firma');
       }
       if (Math.abs(t - Date.parse(p.quando)) > P.FINESTRA_MS) return no(400, 'tempo');
-      const visti = await leggiJson(F.visti, {});
+      const visti = await leggiJson(F.visti, {}, true);
       for (const k of Object.keys(visti)) if (!(visti[k] > t - 2 * P.FINESTRA_MS)) delete visti[k];
       if (visti[p.numero]) return no(409, 'ripetuto');
       visti[p.numero] = t; await scriviJson(F.visti, visti);
@@ -164,7 +177,7 @@
     function ricevi(testo) {
       const r = coda.then(() => tratta(testo));
       coda = r.catch(() => {});
-      return r.catch(() => risposta(500, { esito: 'rifiutato', motivo: 'guasto' }));
+      return r.catch(e => risposta(500, e && e.illeggibile ? { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile } : { esito: 'rifiutato', motivo: 'guasto' }));
     }
     return { ricevi, lucchetto };
   }

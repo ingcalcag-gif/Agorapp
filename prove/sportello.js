@@ -239,6 +239,55 @@ async function prova() {
   if (!rifiutata) err('una firma revocata non si deve poter autorizzare di nuovo');
   const ch = await sp.chiavi(); if (ch.ammesse.length !== 1 || ch.revocate.length !== 1 || JSON.stringify(ch).includes(D1.pubbliche.firma.pubblica)) err('elenco delle chiavi dello sportello inatteso');
 
+  /* 12-bis. Un file riservato che c'è ma non si legge, o che non ha la forma attesa, non vale come un file che non c'è
+     (controllo del 30/11/2026, difetto C-4): lo sportello rifiuta e dice quale file, senza scrivere nulla. Sportello a
+     parte, con il suo deposito, per non toccare quello delle sezioni di prima. */
+  {
+    const dep4 = deposito(), sp4 = S.crea({ deposito: dep4, ora, regioni: REGIONI, vocabolario: voc });
+    const D4 = await dispositivo('Dispositivo del controllo');
+    await sp4.ammetti(D4.pubbliche);
+    const manda4 = async c => sp4.ricevi(JSON.stringify(await D4.forma(c)));
+    const BUSTA4 = { tipo: 'registro-fonti-redazione', v: 1, iv: 'AAAAAAAAAAAAAAA4', dati: 'cifrato-inventato-4-' + 'x'.repeat(40) };
+    let q = await manda4({ operazione: 'scrivi', pubblica: [ev('rottoa')], registro: BUSTA4 });
+    if (q.stato !== 200 || !q.corpo.registro || q.corpo.registro.codici[ID('rottoa')] !== 'F-00001') err('file illeggibile, preparazione: la prima pubblicazione doveva riuscire con il codice F-00001: ' + JSON.stringify(q.corpo).slice(0, 200));
+    const copiaBuona = q.corpo.copia, statoBuono = dep4.m.get(S.RIS + 'stato.json'), indiceBuono = dep4.m.get(S.PUB + 'indice.json'), codiciBuoni = dep4.m.get(S.RIS + 'registro/codici.json');
+    const illeggibile = (r, f) => r.stato === 500 && r.corpo.esito === 'rifiutato' && r.corpo.motivo === 'illeggibile' && r.corpo.file === f;
+    /* l'elenco degli eventi troncato, e poi con una forma che non è la sua */
+    for (const [che, rotto] of [['troncato', statoBuono.slice(0, 40)], ['non un oggetto', '[]'], ['vuoto di senso', 'null']]) {
+      dep4.m.set(S.RIS + 'stato.json', rotto); t += 1000;
+      q = await manda4({ operazione: 'scrivi', pubblica: [ev('rottob')] });
+      if (!illeggibile(q, S.RIS + 'stato.json')) err('elenco degli eventi ' + che + ': la pubblicazione doveva essere rifiutata con il motivo «illeggibile» e il nome del file: ' + JSON.stringify(q.corpo).slice(0, 200));
+      if (dep4.m.get(S.RIS + 'stato.json') !== rotto || dep4.m.get(S.PUB + 'indice.json') !== indiceBuono) err('elenco degli eventi ' + che + ': lo sportello ha scritto lo stesso (prima, l\'archivio pubblico perdeva tutti gli altri eventi)');
+      q = await manda4({ operazione: 'stato' }); if (!illeggibile(q, S.RIS + 'stato.json')) err('elenco degli eventi ' + che + ': anche la lettura doveva dire «illeggibile»');
+    }
+    /* con l'elenco rovinato lo storico si legge ancora, e il ripristino dell'ultima copia rimette a posto l'elenco */
+    q = await manda4({ operazione: 'storico' }); if (q.stato !== 200 || (q.corpo.copie || []).length !== 1) err('con l\'elenco degli eventi rovinato lo storico doveva restare leggibile: ' + JSON.stringify(q.corpo).slice(0, 200));
+    q = await manda4({ operazione: 'copia', nome: copiaBuona }); const k4 = q.corpo.copia || {};
+    t += 1000; q = await manda4({ operazione: 'ripristina', da: copiaBuona, eventi: k4.eventi || [], sospesi: k4.sospesi || [] });
+    if (q.stato !== 200 || q.corpo.eventi !== 1) err('con l\'elenco degli eventi rovinato il ripristino dell\'ultima copia doveva riuscire: ' + JSON.stringify(q.corpo).slice(0, 200));
+    q = await manda4({ operazione: 'stato' }); if (q.stato !== 200 || (q.corpo.eventi || []).length !== 1 || q.corpo.eventi[0].id !== ID('rottoa')) err('dopo il ripristino l\'elenco degli eventi doveva essere di nuovo leggibile, con l\'evento di prima');
+    /* il contatore dei codici F troncato: nessun codice già dato torna a un altro evento */
+    dep4.m.set(S.RIS + 'registro/codici.json', codiciBuoni.slice(0, 12)); t += 1000;
+    q = await manda4({ operazione: 'scrivi', pubblica: [ev('rottoc')], registro: BUSTA4 });
+    if (!illeggibile(q, S.RIS + 'registro/codici.json')) err('contatore dei codici F rovinato: la pubblicazione doveva essere rifiutata (prima, F-00001 tornava a un altro evento): ' + JSON.stringify(q.corpo).slice(0, 200));
+    dep4.m.set(S.RIS + 'registro/codici.json', codiciBuoni); t += 1000;
+    q = await manda4({ operazione: 'scrivi', pubblica: [ev('rottoc')], registro: BUSTA4 });
+    if (q.stato !== 200 || q.corpo.registro.codici[ID('rottoc')] !== 'F-00002') err('rimesso a posto il contatore, il codice seguente doveva essere F-00002: ' + JSON.stringify(q.corpo.registro || q.corpo).slice(0, 200));
+    /* l'elenco dello storico e le chiavi ammesse */
+    const elencoBuono = dep4.m.get(S.RIS + 'storico/elenco.json');
+    dep4.m.set(S.RIS + 'storico/elenco.json', '{"non":"un elenco"}'); t += 1000;
+    q = await manda4({ operazione: 'scrivi', pubblica: [ev('rottod')] }); if (!illeggibile(q, S.RIS + 'storico/elenco.json')) err('elenco dello storico con una forma sbagliata: la pubblicazione doveva essere rifiutata: ' + JSON.stringify(q.corpo).slice(0, 200));
+    dep4.m.set(S.RIS + 'storico/elenco.json', elencoBuono);
+    const chiaviBuone = dep4.m.get(S.RIS + 'chiavi.json');
+    dep4.m.set(S.RIS + 'chiavi.json', chiaviBuone.slice(0, 30)); t += 1000;
+    q = await manda4({ operazione: 'stato' }); if (!illeggibile(q, S.RIS + 'chiavi.json')) err('elenco delle chiavi ammesse rovinato: lo sportello doveva dire «illeggibile», non «sconosciuto»: ' + JSON.stringify(q.corpo).slice(0, 200));
+    dep4.m.set(S.RIS + 'chiavi.json', chiaviBuone);
+    /* i file di servizio che durano pochi minuti, rovinati, ripartono da vuoti: lo sportello non si chiude per questo */
+    dep4.m.set(S.RIS + 'visti.json', '{"a":'); dep4.m.set(S.RIS + 'tentativi.json', 'rovinato'); t += 1000;
+    q = await manda4({ operazione: 'stato' }); if (q.stato !== 200) err('numeri già ricevuti e tentativi errati rovinati: lo sportello doveva ripartire da vuoti e rispondere: ' + JSON.stringify(q.corpo).slice(0, 200));
+    t += 60000;
+  }
+
   /* 13 */
   const sorgenti = ['sportelli/pubblicazione.js', 'sportelli/bunny-pubblicazione.js', 'sorgenti/moduli/pacchetto.js', 'sorgenti/redazione/sportello-prova.js'].filter(f => fs.existsSync(path.join(RADICE, f)));
   for (const f of sorgenti) {
@@ -285,6 +334,7 @@ async function prova() {
     const y = await gestore(new Request('https://sportello.example/', { method: 'OPTIONS' })); if (y.status !== 204 || y.headers.get('access-control-allow-methods') !== 'POST') err('involucro per Bunny: la richiesta preliminare del browser non riceve la risposta attesa');
   }
 
+  e.note.push('file riservati illeggibili (elenco degli eventi, contatore dei codici, elenco dello storico, chiavi ammesse): pubblicazione rifiutata con il nome del file, nulla scritto; ripristino dell\'ultima copia riuscito; file di servizio rovinati ripartiti da vuoti');
   e.note.push('finestra di ' + P.FINESTRA_MS / 6e4 + ' minuti; ' + S.TENTATIVI + ' firme sbagliate in ' + S.QUARTO_MS / 6e4 + ' minuti, poi ' + S.FERMO_MS / 6e4 + ' minuti di silenzio per quel dispositivo; copie nello storico della prova: ' + [...dep.m.keys()].filter(k => k.startsWith(S.RIS + 'storico/copie/')).length);
   return e;
 }

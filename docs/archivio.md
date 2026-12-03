@@ -91,6 +91,10 @@ Oggi lo sportello vuoto è lo sportello di prova svuotato (Pubblicazione → «S
 
 Gli Strumenti della redazione mostrano in cima il riquadro «Da rifare» quando la copia di sicurezza degli eventi o la copia dei registri su memoria fisica («Scarica tutti i file» dell'Archivio) hanno più di 30 giorni, o la prova del ripristino riuscita più di 90, oppure non sono ancora state fatte su questo dispositivo; ogni riga ha «Apri». I giorni (soltanto il giorno) stanno nella voce `red_promemoria` della memoria del browser (`docs/dati-locali.md`). I numeri si cambiano in un punto solo (`PROMEMORIA` in `sorgenti/redazione/copia-sicurezza.js`) quando la Direzione fissa la frequenza.
 
+## Un file riservato che non si legge
+
+Come lo sportello di pubblicazione (`docs/sportello-pubblicazione.md`), lo sportello dell'archivio non tratta come vuoto un file riservato che c'è ma non si legge: con l'elenco dei file (`riservato/archivio/elenco.json`), il contatore dei codici FS e NP o le chiavi ammesse rovinati risponde «illeggibile» con il nome del file e non scrive nulla. Prima (controllo del 30/11/2026, difetto C-4) un elenco rovinato mostrava un archivio vuoto, e un contatore rovinato ridava un codice già dato. Numeri dei pacchetti già ricevuti e tentativi errati, rovinati, ripartono da vuoti.
+
 ## Che cosa resta da fare fuori dal codice
 
 - La verifica dello strumento di cifratura sulla versione in uso del programma (piano, sezione 8, Referente privacy).

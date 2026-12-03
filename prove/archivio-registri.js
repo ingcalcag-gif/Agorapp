@@ -220,6 +220,28 @@ async function prova() {
     const x = await gestore(new Request('https://sportello.example/')); if (x.status !== 405) err('involucro per Bunny: una richiesta senza contenuto doveva essere rifiutata (405)');
   }
 
+  /* Un file riservato che c'è ma non si legge non vale come un file che non c'è (controllo del 30/11/2026, difetto C-4):
+     con l'elenco dei file o il contatore dei codici rovinati lo sportello rifiuta e dice quale file. Sportello a parte. */
+  {
+    const dep6 = deposito(), sa6 = SA.crea({ deposito: dep6, ora, nome: NOME }), sp6 = SP.crea({ deposito: dep6, ora });
+    const D6 = await dispositivo('Dispositivo del controllo'); await sp6.ammetti(D6.pubbliche);
+    const manda6 = async c => sa6.ricevi(JSON.stringify(await D6.forma(c)));
+    const illeggibile = (q, f) => q.stato === 500 && q.corpo.esito === 'rifiutato' && q.corpo.motivo === 'illeggibile' && q.corpo.file === f;
+    let q = await manda6({ operazione: 'codice', serie: 'FS' }); if (q.stato !== 200 || q.corpo.codice !== 'FS-0001') err('file illeggibile, preparazione: atteso il codice FS-0001: ' + JSON.stringify(q.corpo).slice(0, 200));
+    const codici = [...dep6.m.keys()].find(k => /archivio\/codici\.json$/.test(k)), buoni = dep6.m.get(codici);
+    dep6.m.set(codici, buoni.slice(0, 5)); t += 1000;
+    q = await manda6({ operazione: 'codice', serie: 'FS' }); if (!illeggibile(q, codici)) err('contatore dei codici FS e NP rovinato: lo sportello doveva rifiutare (prima, FS-0001 tornava a un\'altra fonte): ' + JSON.stringify(q.corpo).slice(0, 200));
+    dep6.m.set(codici, buoni); t += 1000;
+    q = await manda6({ operazione: 'codice', serie: 'FS' }); if (q.stato !== 200 || q.corpo.codice !== 'FS-0002') err('rimesso a posto il contatore, il codice seguente doveva essere FS-0002: ' + JSON.stringify(q.corpo).slice(0, 200));
+    for (const rotto of ['{"v":1,"file":', '{"v":1}', '[]']) {
+      dep6.m.set(SA.PRE + 'elenco.json', rotto); t += 1000;
+      q = await manda6({ operazione: 'elenca' }); if (!illeggibile(q, SA.PRE + 'elenco.json')) err('elenco dei file dell\'archivio rovinato (' + rotto + '): lo sportello doveva rifiutare, non mostrare un archivio vuoto: ' + JSON.stringify(q.corpo).slice(0, 200));
+    }
+    dep6.m.delete(SA.PRE + 'elenco.json'); t += 1000;
+    q = await manda6({ operazione: 'elenca' }); if (q.stato !== 200 || (q.corpo.file || []).length) err('senza l\'elenco (archivio nuovo) lo sportello doveva rispondere con un archivio vuoto: ' + JSON.stringify(q.corpo).slice(0, 200));
+    t += 60000;
+  }
+
   e.note.push(attesi.length + ' file di prova esaminati; limiti: ' + SA.LIMITI.dimensione / 1048576 + ' MB per file, ' + SA.LIMITI.numero + ' file');
   return e;
 }

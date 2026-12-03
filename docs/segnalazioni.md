@@ -59,6 +59,10 @@ Per il registro la Redazione scrive il codice S (la numerazione è una sola anch
 - «Copia il recapito», per l'anagrafica e per la conferma dalla casella per gli utenti: il recapito non entra mai nei registri (§ 18.5);
 - «Presa in carico», con due tocchi: la segnalazione esce dallo sportello e si conta nelle Misure, nel giorno dell'arrivo.
 
+## Un file riservato che non si legge
+
+Con l'elenco delle chiavi ammesse rovinato lo sportello delle segnalazioni risponde «illeggibile» con il nome del file, alla porta aperta e a quella firmata (prima rispondeva «chiuso», come se le chiavi non fossero mai state consegnate: controllo del 30/11/2026, difetto C-4). L'app pubblica, che riceve un rifiuto, propone la posta come per ogni altro rifiuto. I file di servizio che durano poco (istanti di arrivo dell'ultimo giorno, compiti già usati, numeri dei pacchetti già ricevuti, tentativi errati), rovinati, ripartono da vuoti: lo sportello resta aperto e per quel giorno il limite si conta da capo. Una busta depositata che non si legge più non ferma la lettura delle altre.
+
 ## Che cosa resta da fare fuori dal codice
 
 - L'eccezione motivata al principio 3 del § 2.5 nel registro delle decisioni, con l'armonizzazione del principio 3 con il § 4.2, prima che il modulo vada al pubblico (sezione 8 del piano).

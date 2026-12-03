@@ -101,11 +101,24 @@
     const L = Object.assign({}, LIMITI, o.limiti || {});
     if (!dep || !P || !FC || !servizio) throw new Error('sportello dell\'archivio: mancano deposito, pacchetto, modulo dei file o nome');
     const MAX_RICHIESTA = P.MAX_CARATTERI + Math.ceil(L.dimensione * 4 / 3) + 1000;
-    async function leggiJson(p, d) { const t = await dep.leggi(p); if (t == null) return d; try { return JSON.parse(t); } catch (e) { return d; } }
+    /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
+       dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
+       da vuoto. Prima, con l'elenco degli eventi rovinato, la pubblicazione seguente toglieva dall'archivio tutti gli altri
+       eventi, e con il contatore rovinato un codice già dato tornava a un altro evento (controllo del 30/11/2026, difetto
+       C-4). «tollera» vale soltanto per i file di servizio che durano poco (i numeri dei pacchetti già ricevuti e i tentativi errati):
+       rovinati, ripartono da vuoti, perché fermarsi lì chiuderebbe lo sportello a tutti per un danno che passa da sé. */
+    function illeggibile(p) { const e = new Error('sportello: file riservato illeggibile ' + p); e.illeggibile = p; return e; }
+    async function leggiJson(p, d, tollera) {
+      const t = await dep.leggi(p); if (t == null) return d;
+      let v; try { v = JSON.parse(t); } catch (e) { if (tollera) return d; throw illeggibile(p); }
+      const oggetto = !!v && typeof v === 'object', giusta = Array.isArray(d) ? Array.isArray(v) : oggetto && !Array.isArray(v);
+      if (!giusta) { if (tollera) return d; throw illeggibile(p); }
+      return v;
+    }
     const scriviJson = (p, v) => dep.scrivi(p, JSON.stringify(v));
     const risposta = (stato, corpo) => ({ stato, corpo: Object.assign({ sportello: 'archivio', v: VERSIONE, ora: iso(ora()) }, corpo) });
     const no = (stato, motivo, extra) => risposta(stato, Object.assign({ esito: 'rifiutato', motivo }, extra || {}));
-    const elenco = async () => { const e = await leggiJson(F.elenco, null); return e && e.file && typeof e.file === 'object' ? e : { v: VERSIONE, file: {} }; };
+    const elenco = async () => { const e = await leggiJson(F.elenco, null); if (e == null) return { v: VERSIONE, file: {} }; if (!e.file || typeof e.file !== 'object' || Array.isArray(e.file)) throw illeggibile(F.elenco); return e; };
     const buste = async () => (await dep.elenca(RIGHE)).map(x => x.slice(RIGHE.length).replace(/\.json$/, '')).filter(n => NOME_COPIA.test(n)).sort();
 
     const OPERA = {
@@ -186,7 +199,7 @@
       if ((chiavi.revocate || []).some(k => k.impronta === imp)) return no(403, 'revocata');
       const nota = (chiavi.ammesse || []).find(k => k.impronta === imp);
       if (!nota) return no(403, 'sconosciuto');
-      const tentativi = await leggiJson(F.tentativi, {}), mio = tentativi[imp] || { errori: [] };
+      const tentativi = await leggiJson(F.tentativi, {}, true), mio = tentativi[imp] || { errori: [] };
       if (mio.fermo_fino > t) return no(429, 'fermo', { fino: iso(mio.fermo_fino) });
       if (!(await P.verifica(p, nota.pubblica, cripto))) {
         mio.errori = (mio.errori || []).filter(x => x > t - QUARTO_MS).concat([t]);
@@ -196,7 +209,7 @@
         return fermo ? no(429, 'fermo', { fino: iso(mio.fermo_fino) }) : no(401, 'firma');
       }
       if (Math.abs(t - Date.parse(p.quando)) > P.FINESTRA_MS) return no(400, 'tempo');
-      const visti = await leggiJson(F.visti, {});
+      const visti = await leggiJson(F.visti, {}, true);
       for (const k of Object.keys(visti)) if (!(visti[k] > t - 2 * P.FINESTRA_MS)) delete visti[k];
       if (visti[p.numero]) return no(409, 'ripetuto');
       visti[p.numero] = t; await scriviJson(F.visti, visti);
@@ -208,7 +221,7 @@
     function ricevi(testo) {
       const r = coda.then(() => tratta(testo));
       coda = r.catch(() => {});
-      return r.catch(() => risposta(500, { esito: 'rifiutato', motivo: 'guasto' }));
+      return r.catch(e => risposta(500, e && e.illeggibile ? { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile } : { esito: 'rifiutato', motivo: 'guasto' }));
     }
     return { ricevi };
   }

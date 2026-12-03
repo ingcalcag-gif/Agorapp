@@ -200,6 +200,27 @@ async function prova() {
     const x = await gestore(new Request('https://sportello.example/')); if (x.status !== 405) err('involucro per Bunny: una richiesta senza contenuto doveva essere rifiutata (405)');
   }
 
+  /* File riservati rovinati (controllo del 30/11/2026, difetto C-4). L'elenco delle chiavi ammesse illeggibile ferma lo
+     sportello, che lo dice (prima rispondeva «chiuso», come se le chiavi non fossero mai state consegnate); i file di
+     servizio che durano poco (istanti di arrivo, compiti già usati) ripartono da vuoti e lo sportello resta aperto. */
+  {
+    const dep7 = deposito(), pub7 = SP.crea({ deposito: dep7, ora }), ss7 = SS.crea({ deposito: dep7, ora, limiti: { bit: 2 } });
+    const aperto7 = async x => ss7.ricevi(JSON.stringify(Object.assign({ porta: 'aperta' }, x)));
+    await pub7.ammetti(D1.pubbliche);
+    let q = await aperto7({ operazione: 'lucchetto' }); if (q.stato !== 200 || !q.corpo.lucchetto) err('file illeggibile, preparazione: lo sportello doveva dare il lucchetto: ' + JSON.stringify(q.corpo).slice(0, 200));
+    const buone = dep7.m.get('riservato/chiavi.json');
+    dep7.m.set('riservato/chiavi.json', buone.slice(0, 25)); t += 1000;
+    q = await aperto7({ operazione: 'lucchetto' });
+    if (q.stato !== 500 || q.corpo.motivo !== 'illeggibile' || q.corpo.file !== 'riservato/chiavi.json') err('elenco delle chiavi ammesse rovinato: lo sportello doveva dire «illeggibile», non «chiuso»: ' + JSON.stringify(q.corpo).slice(0, 200));
+    dep7.m.set('riservato/chiavi.json', buone); t += 1000;
+    q = await aperto7({ operazione: 'lucchetto' });
+    const busta7 = await S.cifra(S.prepara({ id: ID, titolo: 'Evento inventato', motivo: 'dati', descrizione: 'Prova: il file di servizio è rovinato.' }), q.corpo.lucchetto.pubblica);
+    dep7.m.set(SS.PRE + 'conti.json', '{"arrivi":[1,'); dep7.m.set(SS.PRE + 'compiti.json', 'rovinato');
+    q = await aperto7({ operazione: 'deposita', busta: busta7, compito: await S.risolvi(busta7, q.corpo.compito.quando, 2) });
+    if (q.stato !== 200) err('istanti di arrivo e compiti già usati rovinati: lo sportello doveva ripartire da vuoti e accettare la segnalazione: ' + JSON.stringify(q.corpo).slice(0, 200));
+    t += 60000;
+  }
+
   e.note.push('compito a 16 bit risolto in ' + msCompito + ' ms (n = ' + compito.n + '); limite di ' + SS.LIMITI.ora + ' l\'ora, ' + SS.LIMITI.giorno + ' al giorno, ' + SS.LIMITI.attesa + ' in attesa');
   return e;
 }
