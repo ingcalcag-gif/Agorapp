@@ -12,11 +12,14 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<"
 const ADMIN_PW = 'agorapp2024', EXPIRE_MS = 3*36e5, OG_KEEP_MS = 92*864e5, DESC_MIN = 30, TITLE_MAX = 100;
 
 /* ---------- Memoria del telefono ---------- */
+/* Ramo demo-completa (5 dicembre 2026): le chiavi hanno un prefisso, così questa vetrina non si mescola
+   con gli altri rami aperti dallo stesso indirizzo di prova (raw.githack.com) sullo stesso telefono. */
+const LS_NS = 'demo-completa:';
 const LS = {
-  get(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
-  s(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : v; }catch(e){ return d; } },
-  set(k,v){ try{ localStorage.setItem(k, typeof v==='string' ? v : JSON.stringify(v)); return true; }catch(e){ return false; } },
-  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  get(k,d){ try{ const v = localStorage.getItem(LS_NS+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  s(k,d){ try{ const v = localStorage.getItem(LS_NS+k); return v==null ? d : v; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(LS_NS+k, typeof v==='string' ? v : JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(LS_NS+k); }catch(e){} }
 };
 
 /* ---------- Lingue ---------- */

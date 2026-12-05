@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Restyling 4 — 2026-10-08 — ramo restyling-app. Mappa, Calendario, Off-Grid, Strati, Temi; Progetti e Agorà in anteprima (5 lingue). 4 ottobre: «Il tuo calendario» fermo, tasto Calendario grande, trattino che allarga i pannelli, Strati trasparenti, PDF da condividere, demo per tutti, import/export Excel per l'admin, primo accesso chiaro. 4 ottobre sera: Ordine delle Fate (funzione nascosta). 6 ottobre: Misure nell'admin (tranche 1) e pulsanti volontari «Mi interessa» (tranche 2). OG 1.7 archiviata in versioni/og17 -->
+<!-- RAMO DEMO-COMPLETA (5 dicembre 2026): copia di main (Restyling 4) solo per mostrare l'app. A ogni apertura carica la demo (eventi, pratiche, istanze, progetti, Off-Grid d'esempio) con le date vicino a oggi; memoria del browser separata (chiavi «demo-completa:…»). Non va su main. -->
+<!-- Restyling 4 — 2026-12-05 — ramo restyling-app. Mappa, Calendario, Off-Grid, Strati, Temi; Progetti e Agorà in anteprima (5 lingue). 4 ottobre: «Il tuo calendario» fermo, tasto Calendario grande, trattino che allarga i pannelli, Strati trasparenti, PDF da condividere, demo per tutti, import/export Excel per l'admin, primo accesso chiaro. 4 ottobre sera: Ordine delle Fate (funzione nascosta). 6 ottobre: Misure nell'admin (tranche 1) e pulsanti volontari «Mi interessa» (tranche 2). OG 1.7 archiviata in versioni/og17 -->
 <html lang="it" data-theme="light">
 <head>
 <meta charset="UTF-8">
@@ -1404,11 +1405,14 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<"
 const ADMIN_PW = 'agorapp2024', EXPIRE_MS = 3*36e5, OG_KEEP_MS = 92*864e5, DESC_MIN = 30, TITLE_MAX = 100;
 
 /* ---------- Memoria del telefono ---------- */
+/* Ramo demo-completa (5 dicembre 2026): le chiavi hanno un prefisso, così questa vetrina non si mescola
+   con gli altri rami aperti dallo stesso indirizzo di prova (raw.githack.com) sullo stesso telefono. */
+const LS_NS = 'demo-completa:';
 const LS = {
-  get(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
-  s(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : v; }catch(e){ return d; } },
-  set(k,v){ try{ localStorage.setItem(k, typeof v==='string' ? v : JSON.stringify(v)); return true; }catch(e){ return false; } },
-  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  get(k,d){ try{ const v = localStorage.getItem(LS_NS+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  s(k,d){ try{ const v = localStorage.getItem(LS_NS+k); return v==null ? d : v; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(LS_NS+k, typeof v==='string' ? v : JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(LS_NS+k); }catch(e){} }
 };
 
 /* ---------- Lingue ---------- */
@@ -4677,6 +4681,8 @@ window.addEventListener('resize', () => { if(map) map.resize(); });
   initMappa(); tutto();
   const pacco = controllaLinkFate();   /* aperto da un link dell'Ordine delle Fate */
   if(!pacco && LS.s('agorapp_guida','0')!=='1'){ st.guida = 0; setTimeout(disegnaGuida, 500); }
+  /* Ramo demo-completa: a ogni apertura la demo si ricarica, con le date rimesse vicino a oggi */
+  caricaDemo();
   setInterval(() => { const p = purgeExpired(); ricostruisci(); if(st.sezione==='mappa') { disegnaChips(); disegnaPins(); disegnaPeek(); } if(p && st.foglio && ['elenco','calendario'].includes(st.foglio)) disegnaFoglio(); }, 60000);
   window.AGR = Object.assign(window.AGR || {}, {versione:'restyling-3', stato:st, eventi:() => events, bloccoInteresse,
     demo:() => DEMO,

@@ -203,6 +203,8 @@ window.addEventListener('resize', () => { if(map) map.resize(); });
   initMappa(); tutto();
   const pacco = controllaLinkFate();   /* aperto da un link dell'Ordine delle Fate */
   if(!pacco && LS.s('agorapp_guida','0')!=='1'){ st.guida = 0; setTimeout(disegnaGuida, 500); }
+  /* Ramo demo-completa: a ogni apertura la demo si ricarica, con le date rimesse vicino a oggi */
+  caricaDemo();
   setInterval(() => { const p = purgeExpired(); ricostruisci(); if(st.sezione==='mappa') { disegnaChips(); disegnaPins(); disegnaPeek(); } if(p && st.foglio && ['elenco','calendario'].includes(st.foglio)) disegnaFoglio(); }, 60000);
   window.AGR = Object.assign(window.AGR || {}, {versione:'restyling-3', stato:st, eventi:() => events, bloccoInteresse,
     demo:() => DEMO,
