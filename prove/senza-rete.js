@@ -60,7 +60,9 @@ async function prova() {
     if (m.name !== attesi2[0] || m.short_name !== attesi2[1]) err(qui + 'manifest: il nome non è quello atteso per questa app');
     if (m.display !== 'standalone' || m.start_url !== './index.html' || m.scope !== './') err(qui + 'manifest: display, start_url o scope non sono quelli attesi');
     if (m.theme_color !== cfg.aspetto.colore_tema || m.background_color !== cfg.aspetto.colore_sfondo) err(qui + 'manifest: i colori non sono quelli della configurazione');
-    for (const k of Object.keys(m)) if (!['name', 'short_name', 'lang', 'start_url', 'scope', 'display', 'background_color', 'theme_color', 'icons'].includes(k)) err(qui + 'manifest: campo non previsto «' + k + '»');
+    // La riga di descrizione (T-078, 09/12/2026) va soltanto nell'app pubblica, ed è quella della configurazione.
+    if (u === 'pubblica' ? m.description !== cfg.descrizione : 'description' in m) err(qui + 'manifest: la descrizione non è quella attesa per questa app');
+    for (const k of Object.keys(m)) if (!['name', 'short_name', 'description', 'lang', 'start_url', 'scope', 'display', 'background_color', 'theme_color', 'icons'].includes(k)) err(qui + 'manifest: campo non previsto «' + k + '»');
     for (const lato of [192, 512]) {
       const ic = (m.icons || []).find(x => x.sizes === `${lato}x${lato}`);
       if (!ic || !tutti.includes(ic.src)) { err(qui + `manifest: manca l'icona da ${lato}`); continue; }

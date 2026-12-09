@@ -14,7 +14,7 @@
    6. Pulsanti di almeno 24 punti per lato (salvo i collegamenti dentro una riga di testo).
    7. Testo ingrandito al doppio: a 320 punti di larghezza nulla esce dallo schermo e niente si copre.
    8. Sola tastiera sui percorsi essenziali (T-059): trovare un evento, aprirne la scheda, salvarlo nel calendario,
-      scrivere ad Agorapp con «Segnala»; cercare un indirizzo.
+      scrivere alla Redazione con «Segnala»; cercare un indirizzo.
    Il lettore di schermo del telefono resta una prova a mano (debug finale). Dati inventati; nessuna richiesta esterna. */
 'use strict';
 const fs = require('fs');

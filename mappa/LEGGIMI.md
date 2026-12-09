@@ -1,6 +1,6 @@
 # La mappa
 
-La mappa di Agorapp è un file proprio, costruito con Protomaps dai dati di OpenStreetMap (libro mastro, § 2.4, «La mappa»; piano di adeguamento, blocco 3). Il telefono ne legge i soli tasselli che servono e li disegna con MapLibre, senza contattare altri servizi di mappe.
+La mappa di Particity è un file proprio, costruito con Protomaps dai dati di OpenStreetMap (libro mastro, § 2.4, «La mappa»; piano di adeguamento, blocco 3). Il telefono ne legge i soli tasselli che servono e li disegna con MapLibre, senza contattare altri servizi di mappe.
 
 ## Che cosa sta dove
 

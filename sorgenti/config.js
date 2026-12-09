@@ -14,8 +14,12 @@
 'use strict';
 
 module.exports = {
-  // Nome del servizio, come compare ovunque nell'app (§ 2.1; § 13.8). Cambia con T-078.
-  nome: 'Agorapp',
+  // Nome del servizio, come compare ovunque nell'app (§ 2.1; § 13.8). Particity dal 09/12/2026 (T-078; prima Agorapp).
+  nome: 'Particity',
+
+  // Riga di descrizione dell'app pubblica installata (manifest, «description»): la mostra il telefono quando propone
+  // di installarla. Decisa il 09/12/2026 (piano della Fase 2, domanda A5); la prende dai testi pubblicati del 18/11/2026.
+  descrizione: 'Mappa degli eventi pubblici della città',
 
   // Colori con cui il telefono presenta l'app installata (manifest, T-028): barra in alto e schermata d'avvio.
   aspetto: { colore_tema: '#FFFDF8', colore_sfondo: '#F5F0E8' },

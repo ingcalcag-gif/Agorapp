@@ -1,5 +1,5 @@
 {
-  "name": "agorapp-strumenti-mappa",
+  "name": "particity-strumenti-mappa",
   "private": true,
   "description": "Strumenti per gli stili e i glifi della mappa (T-017) e per il lettore PMTiles: non vanno nell'app. Vedi mappa/LEGGIMI.md.",
   "type": "module",

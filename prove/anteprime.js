@@ -32,7 +32,7 @@ const VIETATI = ['Tambures', 'Cori di Porta Palazzo', 'Radio Barriera', 'Orchest
   'Popolare Corvetto', 'Residenti Castello', 'Rete Case Vuote', 'Fuorisede Sud', 'NoLo Abitanti', 'Periferie Sud', 'Rete Quartieri Spagnoli',
   'Solidale San Giacomo', 'Spazi Sociali Torino', 'Stagionali della Riviera', 'Prove Popolare Aurora', 'italiano Porta Palazzo',
   'Popolare Borgo San Paolo', 'Abitare Pigneto', 'Casa Bolognina', 'Digitale Barriera', 'Lavoro Mobile', 'Migranti Ballarò', 'Sfratti Sampierdarena',
-  'Fuorisede Torino', 'Psicologia in Rete', 'fuori sede Città Studi', 'Tirocinanti in Rete', 'Agorapp', 'agorapp'];
+  'Fuorisede Torino', 'Psicologia in Rete', 'fuori sede Città Studi', 'Tirocinanti in Rete', 'Agorapp', 'agorapp', 'Particity', 'particity'];
 const SEGNO = /\{[^}]*\}/g;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const giorni = (a, b) => Math.round((Date.UTC(...b.split('-').map((x, i) => i === 1 ? x - 1 : +x)) - Date.UTC(...a.split('-').map((x, i) => i === 1 ? x - 1 : +x))) / 864e5);

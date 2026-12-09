@@ -335,7 +335,9 @@ function completa(file, cfg, quale = 'pubblica') {
   for (const n of ICONE) file[`icone/icona-${n}.png`] = fs.readFileSync(path.join(SORGENTI, 'icone', `${red ? 'redazione' : 'icona'}-${n}.png`));
   const a = cfg.aspetto || {};
   file['manifest.webmanifest'] = JSON.stringify({
-    name: red ? cfg.nome + ' · Redazione' : cfg.nome, short_name: red ? 'Redazione' : cfg.nome, lang: 'it', start_url: './index.html', scope: './', display: 'standalone',
+    name: red ? cfg.nome + ' · Redazione' : cfg.nome, short_name: red ? 'Redazione' : cfg.nome,
+    ...(!red && cfg.descrizione ? { description: cfg.descrizione } : {}),
+    lang: 'it', start_url: './index.html', scope: './', display: 'standalone',
     background_color: a.colore_sfondo || '#F5F0E8', theme_color: a.colore_tema || '#FFFDF8',
     icons: [192, 512].map(n => ({ src: `icone/icona-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })),
   }, null, 1) + '\n';

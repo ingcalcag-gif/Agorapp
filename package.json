@@ -1,5 +1,5 @@
 {
-  "name": "agorapp",
+  "name": "particity",
   "private": true,
   "description": "Web-app della mappa degli eventi: sorgenti in sorgenti/, uscite montate in dist/ (pubblica e redazione).",
   "scripts": {

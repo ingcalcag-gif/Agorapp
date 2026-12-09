@@ -39,7 +39,7 @@ Alla fine il montaggio controlla la sintassi di ogni file JavaScript prodotto (`
 
 ## Nome, recapiti e indirizzi: `config.js`
 
-`sorgenti/config.js` è l'unico punto in cui stanno il nome del servizio, il titolare, le caselle di posta, gli indirizzi base e le versioni dei testi pubblicati. Per cambiare nome basta cambiare `nome` e rimontare.
+`sorgenti/config.js` è l'unico punto in cui stanno il nome del servizio, il titolare, le caselle di posta, gli indirizzi base e le versioni dei testi pubblicati. Per cambiare nome basta cambiare `nome` e rimontare. Dal 09/12/2026 il nome è «Particity» (T-078; prima «Agorapp»). `descrizione` è la riga che il telefono mostra quando propone di installare l'app pubblica (campo `description` del manifest; l'app della redazione non ce l'ha).
 
 - Nel codice il nome si usa con la costante `NOME`, la casella di contatto con `CASELLA` o `casellaHtml()`, i nomi dei file scaricati con `nomeFile()`.
 - Nelle traduzioni e nei testi passati a `tr()` il nome è la variabile `{nome}`, che `tr()` riempie da sé.

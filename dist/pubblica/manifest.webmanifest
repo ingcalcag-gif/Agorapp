@@ -1,6 +1,7 @@
 {
- "name": "Agorapp",
- "short_name": "Agorapp",
+ "name": "Particity",
+ "short_name": "Particity",
+ "description": "Mappa degli eventi pubblici della città",
  "lang": "it",
  "start_url": "./index.html",
  "scope": "./",

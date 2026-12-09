@@ -1,6 +1,7 @@
 /* Configurazione montata da sorgenti/config.js: non modificare qui. */
 window.AGR_CONFIG = {
  "nome": "Nomeprova",
+ "descrizione": "Mappa degli eventi pubblici della città",
  "aspetto": {
   "colore_tema": "#FFFDF8",
   "colore_sfondo": "#F5F0E8"
