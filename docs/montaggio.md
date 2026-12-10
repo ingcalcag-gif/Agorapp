@@ -35,22 +35,62 @@ Modello in `sorgenti/intestazioni.json`, una voce per app; i segnaposto `{indiri
 
 Il service worker è ammesso dallo stesso indirizzo (`script-src 'self'`). Una pagina che il telefono riapre dalla copia dell'app non passa dal server, e quindi non riceverebbe le intestazioni che il server aggiunge: per questo il montaggio scrive le intestazioni del modello anche dentro `sw.js`, e il service worker le mette su ogni file che consegna dalla copia (pagina dell'app, pagine dei testi, licenze). Su Bunny il modello va attivato lo stesso (T-075): vale per la prima apertura e per tutto ciò che non passa dalla copia. Chi cambia il modello rimonta: le due sedi restano uguali, e `prove/senza-rete.js` lo controlla (controllo del 30/11/2026, difetto C-1: prima di questa correzione, dalla seconda apertura la pagina arrivava senza nessuna intestazione di sicurezza). La prova nel browser `prove/browser/intestazioni.js` serve le due app compattate con queste intestazioni (tolta solo `upgrade-insecure-requests`, perché il server di prova è http) e usa le schermate principali, il PDF del calendario e gli strumenti della redazione: nessuna violazione.
 
-## Il fattorino (T-061)
+## Il fattorino (T-061, T-065)
 
-`.github/workflows/pubblica.yml`, **scritto e spento**. A ogni invio: `npm ci` in `sorgenti/`, `npm run build` (montaggio, controllo finale, prove senza browser), controllo che `dist/` sia quello che i sorgenti producono. Poi, soltanto se esistono il segreto `BUNNY_CHIAVE_CARICAMENTO` (la chiave della zona di archiviazione, non quella dell'account) e la variabile `PUBBLICA_SU_BUNNY = si` (dopo T-065):
+`.github/workflows/pubblica.yml`, **scritto e spento**. A ogni invio: `npm ci` in `sorgenti/`, `npm run build` (montaggio, controllo finale, prove senza browser), controllo che `dist/` sia quello che i sorgenti producono. Poi, soltanto se la variabile `PUBBLICA_SU_BUNNY` vale `si` (dopo T-065):
 
-- su `main` carica `dist/pubblica/` e `dist/redazione/` sulle loro zone (variabili `BUNNY_STORAGE_HOST`, `BUNNY_ZONA_PUBBLICA`, `BUNNY_ZONA_REDAZIONE`);
-- su ogni altro ramo li carica in `prove/<ramo>/` della zona di prova (`BUNNY_ZONA_PROVE`), al posto di githack.
+- su `main` porta `dist/pubblica/` nello spazio dell'app pubblica e `dist/redazione/` nello spazio dell'app della redazione;
+- su ogni altro ramo le porta nello spazio delle prove, in `prove/<ramo>/pubblica/` e `prove/<ramo>/redazione/`, al posto di githack.
 
-Il ripristino («Run workflow» con una versione) lanciato da main controlla prima che il commit chiesto appartenga alla storia di main: un commit di un altro ramo, mai approvato, non si pubblica sul sito vero (libro mastro, § 2.4; controllo del 30/11/2026, difetto C-6).
+### Un segreto per spazio
 
-I file con il numero di versione nell'indirizzo (`?v=…`) si caricano per primi; `index.html`, `sw.js`, `avvisi.json` ed `emergenza.json` per ultimi, e vanno serviti con scadenza breve dalle regole della zona (T-075; da verificare che la cache della zona distingua l'indirizzo con `?v=`, opzione «Query String Vary»). Ripristino: «Run workflow» con `versione` = un commit di `main` già pubblicato. Se qualcosa va storto GitHub scrive a chi ha fatto l'invio o lanciato il lavoro; il Responsabile infrastruttura riceve gli avvisi dei lavori non riusciti impostandolo nel suo profilo GitHub. Nessuna pulizia della cache: servirebbe la chiave dell'account, che il fattorino non ha.
+Su Bunny ogni spazio di archiviazione ha la propria password, e chi ha la password di uno spazio può scrivere e togliere qualunque file di quello spazio. Per questo gli spazi sono sei, separati (decisione del 03/12/2026; controllo del 30/11/2026, difetto C-2), e il fattorino dell'app ne conosce tre:
+
+| Spazio | Segreto di GitHub | Variabile di GitHub (nome dello spazio) | Chi lo scrive |
+| --- | --- | --- | --- |
+| App pubblica | `BUNNY_CHIAVE_PUBBLICA` | `BUNNY_SPAZIO_PUBBLICA` | Il fattorino dell'app, solo da `main` |
+| App della redazione | `BUNNY_CHIAVE_REDAZIONE` | `BUNNY_SPAZIO_REDAZIONE` | Il fattorino dell'app, solo da `main` |
+| Prove dei rami | `BUNNY_CHIAVE_PROVE` | `BUNNY_SPAZIO_PROVE` | Il fattorino dell'app, da ogni altro ramo |
+| Mappa | `BUNNY_CHIAVE_MAPPA` | `BUNNY_SPAZIO_MAPPA` | Il fattorino della mappa (`mappa.yml`) |
+| Eventi | nessuno su GitHub | nessuna | Solo lo sportello di pubblicazione, con la firma della Redazione |
+| Archivio riservato | nessuno su GitHub | nessuna | Solo gli sportelli |
+
+La variabile `BUNNY_SERVER_SPAZIO` dice il server dell'archiviazione ed è comune ai due fattorini: la consegna accetta soltanto i due server dell'Unione europea (`storage.bunnycdn.com`, Francoforte; `se.storage.bunnycdn.com`, Stoccolma). Nel lavoro ogni passo riceve una sola password, quella del proprio spazio; il passo «Acceso?» non ne riceve nessuna. Con il fattorino acceso, una password o una variabile mancante ferma il lavoro con un messaggio che dice quale manca (prima del 10/12/2026 lo lasciava spento in silenzio).
+
+### La consegna, il contrassegno e la pulizia
+
+Caricamenti e cancellazioni li fa un solo strumento, `strumenti/consegna-bunny.mjs`, lanciato una volta per ogni cartella. La password gli arriva dalla variabile d'ambiente `BUNNY_CHIAVE` e non compare mai nei messaggi. Nell'ordine:
+
+1. **Contrassegno.** Alla radice di ogni spazio del fattorino sta il file `spazio.json`, che dice di chi è lo spazio (`pubblica`, `redazione` o `prove`). In uno spazio vuoto lo scrive la consegna stessa. In uno spazio che ha già dei file e non ha il contrassegno, o ne ha un altro, la consegna si ferma senza scrivere e senza togliere nulla. Esempio: se nel cassetto di GitHub finisse per errore la password dello spazio degli eventi al posto di quella dell'app pubblica, il fattorino troverebbe uno spazio con dei file e senza contrassegno, e si fermerebbe prima di toccarlo. Il primo caricamento vuole quindi uno spazio vuoto: un eventuale file di prova si toglie prima dal pannello.
+2. **Elenco.** Legge l'elenco dei file che lo spazio contiene nel proprio recinto. Se l'elenco non si legge, non carica e non toglie.
+3. **Caricamento.** Prima i file con il numero di versione nell'indirizzo (`?v=…`), per ultimi `index.html`, `sw.js`, `avvisi.json` ed `emergenza.json`, che vanno serviti con scadenza breve dalle regole della zona (T-075; da verificare che la cache della zona distingua l'indirizzo con `?v=`, opzione «Query String Vary»). I file già uguali (stessa impronta SHA-256) non si ricaricano.
+4. **Pulizia** (difetto C-10). Toglie i file che non sono più nel montaggio, e le cartelle rimaste vuote, soltanto dentro il proprio recinto: tutto lo spazio per le due app; per le prove la sola cartella `prove/<ramo>/<app>/`. Non toglie mai il contrassegno, la radice dello spazio, né le cartelle degli altri rami.
+
+Che cosa la pulizia non fa. La cartella di prova di un ramo cancellato resta nello spazio delle prove finché non la si toglie dal pannello. Un file tolto dallo spazio può restare nella cache della zona di consegna fino alla sua scadenza: il fattorino non svuota la cache, perché servirebbe la chiave dell'account, che non ha.
+
+Il ripristino («Run workflow» con `versione` = un commit di `main` già pubblicato) rimonta quella versione, la ricarica e toglie ciò che in quella versione non c'era. Lanciato da main controlla prima che il commit chiesto appartenga alla storia di main: un commit di un altro ramo, mai approvato, non si pubblica sul sito vero (libro mastro, § 2.4; controllo del 30/11/2026, difetto C-6).
+
+Se qualcosa va storto GitHub scrive a chi ha fatto l'invio o lanciato il lavoro; il Responsabile infrastruttura riceve gli avvisi dei lavori non riusciti impostandolo nel suo profilo GitHub.
 
 Finché è spento il lavoro si ferma prima del caricamento e lo scrive («Fattorino spento»). Netlify non è toccato: pubblica ancora `main` da `dist/pubblica/` (T-079 lo chiude).
 
+### Strumenti di GitHub fissati per impronta
+
+I lavori di GitHub Actions usano quattro strumenti di GitHub (difetto C-10 del controllo del 30/11/2026). Ognuno è fissato all'impronta intera del commit, con la versione in commento: un'etichetta come `@v4` si può spostare su codice diverso senza che il repository cambi, un'impronta no. Tutti e quattro girano su Node 24 (le versioni `@v4` giravano su Node 20, deprecato).
+
+| Strumento | Versione (data del commit) | Impronta | Dove |
+| --- | --- | --- | --- |
+| `actions/checkout` | v7.0.1 (17/07/2026) | `3d3c42e5aac5ba805825da76410c181273ba90b1` | tutti i lavori |
+| `actions/setup-node` | v7.2.0 (01/12/2026) | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | tutti i lavori |
+| `actions/setup-go` | v7.1.0 (16/11/2026) | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` | `mappa.yml` |
+| `actions/upload-artifact` | v7.0.2 (07/10/2026) | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | `mappa.yml` |
+
+Impronte lette alla fonte il 10/12/2026 (`git ls-remote --tags https://github.com/actions/<strumento>`). Dalla versione 5 `setup-node` può tenere da parte i pacchetti scaricati: qui è spento in modo esplicito (`package-manager-cache: false`), come prima. Per aggiornare uno strumento: si legge l'impronta nuova alla fonte, si cambia nei lavori e si aggiorna questa tabella; uno strumento nuovo va aggiunto anche all'elenco chiuso di `prove/fattorino.js`.
+
 ## Prove
 
-- `prove/montaggio.js`: uscite compattate con gli avvisi di licenza, controllo finale (sei casi fermati), modello delle intestazioni, pagina senza codice scritto dentro, fattorino spento con un solo segreto, nomi e descrizioni dei lavori di GitHub Actions che GitHub sa leggere (senza apici niente «: » né « #»: il 27/11/2026 il nome di un passo di `prove.yml` con «compattare: T-060» ha fatto rifiutare il file intero, e il lavoro «Prove» non partiva).
+- `prove/montaggio.js`: uscite compattate con gli avvisi di licenza, controllo finale (sei casi fermati), modello delle intestazioni, pagina senza codice scritto dentro, nomi e descrizioni dei lavori di GitHub Actions che GitHub sa leggere (senza apici niente «: » né « #»: il 27/11/2026 il nome di un passo di `prove.yml` con «compattare: T-060» ha fatto rifiutare il file intero, e il lavoro «Prove» non partiva).
+- `prove/fattorino.js`: ogni strumento di GitHub nei lavori è nell'elenco chiuso, fissato per impronta intera con la versione in commento, e con la stessa impronta ovunque; il fattorino è spento e ha tre segreti, uno per spazio, ciascuno in un passo solo (quelli delle due app soltanto da main, quello delle prove soltanto dagli altri rami), nessuno a livello del lavoro, e non conosce gli spazi di eventi, mappa e archivio; le prove non ricevono segreti; la consegna, con un'archiviazione finta che risponde come quella di Bunny: contrassegno, ordine dei caricamenti, nessun ricarico inutile, pulizia di file e cartelle, spazio di un altro lasciato intatto, cartelle degli altri rami intatte, password sbagliata, elenco illeggibile, server fuori dall'Unione e recinti sbagliati rifiutati prima di ogni richiesta, password mai nei messaggi, nessuna cancellazione fuori dal recinto.
 - `prove/browser/intestazioni.js`: le due app compattate funzionano con le intestazioni del modello.
 - `prove/senza-rete.js` e `prove/browser/senza-rete.js`: le intestazioni scritte in `sw.js` sono quelle del modello; la pagina dell'app, una pagina di testo e la pagina delle licenze consegnate dalla copia le portano, uno script scritto nella pagina resta bloccato e in tutta la prova senza rete nulla dell'app resta bloccato dalla politica dei contenuti.
 - Tutte le altre prove nel browser girano sulle uscite compattate.

@@ -9,13 +9,14 @@ permissions:
 jobs:
   prove:
     runs-on: ubuntu-latest
-    # Con 55 prove il lavoro dura 22-28 minuti sulle macchine di GitHub (27/11/2026): limite a 45 per i blocchi che seguono.
+    # Con 56 prove il lavoro dura 22-28 minuti sulle macchine di GitHub (27/11/2026; 27 minuti il 10/12/2026): limite a 45.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Strumento del montaggio (terser, solo per compattare, T-060)
         working-directory: sorgenti
         run: npm ci --no-audit --no-fund

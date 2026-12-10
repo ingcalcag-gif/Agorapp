@@ -1,6 +1,6 @@
-# Strumenti dell'archivio degli eventi
+# Strumenti
 
-Strumenti per preparare i dati dell'archivio (voce T-021 del piano di adeguamento). Non vanno nell'app; il formato dei file è descritto in `docs/formato-eventi.md`.
+Strumenti per preparare i dati dell'archivio (voce T-021 del piano di adeguamento), montare gli sportelli e consegnare l'app su Bunny. Non vanno nell'app; il formato dei file è descritto in `docs/formato-eventi.md`.
 
 | File | Che cosa fa |
 | --- | --- |
@@ -8,6 +8,8 @@ Strumenti per preparare i dati dell'archivio (voce T-021 del piano di adeguament
 | `archivio-prova.json` | Gli eventi inventati: 14 a Torino e 6 a Milano; nomi, enti, sale, vie e collegamenti inventati, città e quartieri veri (come per la Demo, QB-9). Approvati da Lorenzo il 20/11/2026: un testo nuovo si propone prima. |
 | `genera-icone.mjs` | Disegna l'icona provvisoria dell'app (T-028) in tre misure, in `sorgenti/icone/`: un quadrato del verde dell'app con un anello chiaro, senza marchio. Uso: `node strumenti/genera-icone.mjs`. Nessuna libreria esterna |
 | `genera-regioni.mjs` | Scrive `sorgenti/dati/regioni.json`: i confini semplificati delle venti regioni, con un punto interno per ciascuna, da Natural Earth 5.1.2 (pubblico dominio), scaricato da GitHub. Uso: `npm ci` in `strumenti/`, poi `node genera-regioni.mjs`. Serve `mapshaper` (MPL 2.0), solo qui. |
+| `monta-sportello.mjs` | Monta per Bunny, in un file solo, uno dei tre sportelli (pubblicazione, segnalazioni, archivio); si usa con l'allacciamento (T-065). Uso nelle prime righe del file. |
+| `consegna-bunny.mjs` | La consegna del fattorino dell'app (T-061, T-065): porta una cartella montata in uno spazio di archiviazione di Bunny con la password di quello spazio soltanto, controlla il contrassegno dello spazio e toglie i file che non sono più nel montaggio, solo nel proprio recinto. Lo lancia `.github/workflows/pubblica.yml`; la password arriva dal cassetto segreto di GitHub. Descrizione in `docs/montaggio.md`. Non ha bisogno di pacchetti. |
 
 L'archivio di prova dura circa sei settimane dalla data con cui è stato generato: poi gli eventi sono passati e la mappa torna vuota. Si rigenera con lo strumento; la prova `prove/quadranti.js` controlla che i file nel repository siano esattamente quelli che lo strumento produce per la data scritta nell'indice, e avvisa quando l'archivio sta per finire.
 

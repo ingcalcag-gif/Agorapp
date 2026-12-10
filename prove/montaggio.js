@@ -75,20 +75,9 @@ function prova() {
     if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(pagina) || /javascript:/i.test(pagina)) err(`dist/${u}/index.html: gestori o javascript: nella pagina`);
     if (/<style[\s>]/i.test(pagina)) err(`dist/${u}/index.html: un foglio di stile scritto nella pagina`);
   }
-  /* 4. il fattorino (T-061): scritto e spento, carica soltanto con la chiave della zona e la variabile accesa */
+  /* 4. il fattorino (T-061, T-065): dal 10/12/2026 lo controlla prove/fattorino.js, con le impronte degli strumenti
+     di GitHub e la consegna su Bunny. */
   const fs = require('fs'), path = require('path');
-  const wf = path.join(__dirname, '..', '.github', 'workflows', 'pubblica.yml');
-  if (!fs.existsSync(wf)) err('manca .github/workflows/pubblica.yml (T-061)');
-  else {
-    const y = fs.readFileSync(wf, 'utf8');
-    const segreti = [...new Set((y.match(/secrets\.[A-Z_]+/g) || []))];
-    if (segreti.join() !== 'secrets.BUNNY_CHIAVE_CARICAMENTO') err('pubblica.yml: l\'unico segreto è la chiave di caricamento della zona (' + segreti.join(', ') + ')');
-    if (!/if:\s*steps\.stato\.outputs\.carica == 'si'/.test(y) || !/vars\.PUBBLICA_SU_BUNNY == 'si'/.test(y)) err('pubblica.yml: il caricamento deve partire soltanto con la variabile accesa e la chiave');
-    if (!/npm run build/.test(y) || !/git status --porcelain dist/.test(y)) err('pubblica.yml: prima del caricamento servono montaggio, prove e uscite uguali al repository');
-    if (/netlify/i.test(y.replace(/^#.*$/gm, ''))) err('pubblica.yml: il fattorino non tocca Netlify');
-    if (!/inputs\.versione/.test(y)) err('pubblica.yml: manca il ripristino di una versione precedente');
-    if (!/git merge-base --is-ancestor HEAD FETCH_HEAD/.test(y) || !/if: env\.PRINCIPALE == 'true' && inputs\.versione != ''/.test(y)) err('pubblica.yml: il ripristino sul sito vero deve controllare che la versione appartenga alla storia di main (controllo del 30/11/2026, difetto C-6)');
-  }
   /* 5. i lavori di GitHub Actions si leggono: un nome o una descrizione senza apici non contiene «: » né « #»
      (con i due punti seguiti da uno spazio GitHub rifiuta il file intero e il lavoro non parte; dopo « #» il testo
      sparisce come commento). */
