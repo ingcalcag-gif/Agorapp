@@ -2,7 +2,8 @@
    principio 1). Apre l'app e le sue viste principali, stampa il PDF del calendario e cerca un indirizzo,
    annotando ogni richiesta verso un indirizzo diverso da quello dell'app (le richieste sono bloccate, quindi
    nessun servizio esterno riceve nulla). Sono ammessi solo gli indirizzi di sorgenti/config.js; ogni altro è uno
-   scarto noto con la voce che lo toglie. Controlla anche che i caratteri e le librerie arrivino dall'app e che la
+   scarto noto con la voce che lo toglie. L'app è aperta dal repository, quindi sul banco di prova: degli indirizzi della
+   configurazione può chiedere soltanto la ricerca degli indirizzi, mai l'archivio, la mappa o gli sportelli veri. Controlla anche che i caratteri e le librerie arrivino dall'app e che la
    ricerca degli indirizzi (T-008; § 3.8) parta solo mentre la persona scrive, senza referrer e con il solo testo
    scritto e parametri fissi: niente posizione, centro o zoom della mappa; e che la pressione prolungata (T-009) mostri
    soltanto le coordinate con «Copia», senza richieste e senza salvare nulla; e che la posizione del telefono (T-016)
@@ -114,6 +115,12 @@ async function prova() {
   }
   const trovati = [...per].map(([k, m]) => ({ chiave: k, dove: 'app', dettaglio: m.join(', ') })).concat(senzaNoref);
   confronta(e, 'richieste', trovati);
+  /* Dall'11/12/2026 la configurazione porta gli indirizzi veri del servizio (eventi, mappa, sportelli). Questa prova apre
+     l'app dal repository, cioè sul banco di prova (sorgenti/moduli/banco.js): lì l'unico indirizzo della configurazione
+     che il telefono può chiedere è la ricerca degli indirizzi. Una richiesta a un indirizzo vero del servizio vorrebbe
+     dire che le prove automatiche toccano il servizio vero. */
+  const veri = esterne.filter(x => ammessi.includes(x.host) && x.host !== ricerca).map(x => x.host + ' (' + x.momento + ')');
+  if (veri.length) e.errori.push('sul banco di prova l\'app ha chiesto qualcosa a un indirizzo vero del servizio: ' + [...new Set(veri)].join(', '));
   const ok = esterne.filter(x => ammessi.includes(x.host)).map(x => x.host + ' (' + x.momento + ')');
   e.note.push('richieste ammesse dalla configurazione: ' + ([...new Set(ok)].join(', ') || 'nessuna'));
   return e;

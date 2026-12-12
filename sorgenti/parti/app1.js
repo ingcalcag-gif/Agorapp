@@ -18,6 +18,13 @@ const esc = MODULI.testo.esc;
 /* ---------- Configurazione (sorgenti/config.js, caricata prima dell'app) ---------- */
 const CFG = window.AGR_CONFIG || {};
 const NOME = CFG.nome || '';
+/* Il banco di prova (sorgenti/moduli/banco.js, 11/12/2026). L'app aperta dal repository (il collegamento di prova e le
+   prove automatiche, da …/dist/<uscita>/) usa sempre le cose finte del repository: eventi inventati, mappa di prova di
+   Torino, sportelli di prova nel browser. Aperta da ogni altro indirizzo usa gli indirizzi veri della configurazione.
+   BANCO: la radice del repository, oppure '' fuori dal banco. indirizzoVero(nome): l'indirizzo di un servizio nella
+   configurazione, oppure '' sul banco. Sul dominio del servizio il banco non c'è mai. */
+const BANCO = MODULI.banco.base(location, CFG);
+const indirizzoVero = quale => MODULI.banco.indirizzo(quale, location, CFG);
 const CASELLA = (CFG.caselle || {}).contatto || '';
 const segnaposto = s => /^\[.*\]$/.test(String(s || ''));
 /* numero di versione dell'app montata (T-029): lo scrive il montaggio nella pagina */

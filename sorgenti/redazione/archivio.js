@@ -29,9 +29,9 @@ OP_STORICO['archivio-togli'] = ['file', 'File tolto dall’archivio dei registri
 OP_STORICO['archivio-tutti'] = ['file', 'Archivio dei registri scaricato per la copia su memoria fisica'];
 const ETICHETTE_AR = {registro:'Registri', collegato:'File collegati ai registri', gestione:'File di gestione delle attività', allegato:'Allegati'};
 
-/* ---------- Lo sportello dell'archivio: vero (indirizzi.archivio, T-065) o di prova (nel browser) ---------- */
+/* ---------- Lo sportello dell'archivio: vero (indirizzi.archivio, T-065) o, sul banco di prova, di prova (nel browser) ---------- */
 const ARCH = (() => {
-  const vero = (CFG.indirizzi||{}).archivio || '';
+  const vero = indirizzoVero('archivio');
   const diProva = () => !vero && !!SPORTELLO_PROVA_DOVE && !!MEM.file && !!MODULI.archivioSportello;
   let logica = null;
   const sportello = () => logica || (logica = MODULI.archivioSportello.crea({deposito:depositoProva(), pacchetto:MODULI.pacchetto, file:MODULI.fileCifrati, nome:NOME}));

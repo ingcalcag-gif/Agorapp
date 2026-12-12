@@ -38,10 +38,15 @@ function esito(nome) {
 /* Esecuzione diretta di un file di prova: stampa l'esito ed esce con 1 se ci sono errori. */
 function eseguiDaSola(modulo, prova) {
   if (require.main !== modulo) return;
+  /* una prova rimasta in attesa di qualcosa che non arriva mai farebbe finire il programma in silenzio, come se fosse
+     riuscita: finché l'esito non è stampato, l'uscita è «non riuscita» (11/12/2026) */
+  let finita = false;
+  process.on('exit', () => { if (!finita) { console.log('✗ La prova si è interrotta prima della fine: è rimasta in attesa di qualcosa che non è arrivato.'); process.exitCode = 1; } });
   Promise.resolve(prova()).then(e => {
     stampa(e);
+    finita = true;
     process.exit(e.errori.length ? 1 : 0);
-  }).catch(err => { console.error(err); process.exit(1); });
+  }).catch(err => { console.error(err); finita = true; process.exit(1); });
 }
 
 function stampa(e) {

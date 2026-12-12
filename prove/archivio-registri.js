@@ -197,10 +197,10 @@ async function prova() {
   const montato = montaSportello('archivio');
   if (/\/\*@@[A-Z]+@@\*\//.test(montato)) err('involucro per Bunny: nel file montato resta un segnaposto');
   const bunny = new Map(); let gestore = null;
-  const AMB = { ZONA_RISERVATA: 'riservata-inventata', CHIAVE_ZONA_RISERVATA: 'inventata-due', STORAGE_HOST: 'archiviazione.example', ORIGINE_REDAZIONE: 'https://redazione.example' };
+  const AMB = { SPAZIO_RISERVATO: 'riservata-inventata', CHIAVE_SPAZIO_RISERVATO: 'inventata-due', SERVER_SPAZIO: 'se.storage.bunnycdn.com', ORIGINE_REDAZIONE: 'https://redazione.example' };
   const archiviazione = async (u, o = {}) => {
     const k = new URL(u).pathname, m = o.method || 'GET';
-    if (new URL(u).hostname !== 'archiviazione.example' || (o.headers || {}).AccessKey !== 'inventata-due' || !k.startsWith('/riservata-inventata/')) return new Response('', { status: 401 });
+    if (new URL(u).hostname !== 'se.storage.bunnycdn.com' || (o.headers || {}).AccessKey !== 'inventata-due' || !k.startsWith('/riservata-inventata/')) return new Response('', { status: 401 });
     if (m === 'PUT') { bunny.set(k, String(o.body)); return new Response('', { status: 201 }); }
     if (m === 'DELETE') return new Response('', { status: bunny.delete(k) ? 200 : 404 });
     if (k.endsWith('/')) return new Response(JSON.stringify([...bunny.keys()].filter(x => x.startsWith(k) && !x.slice(k.length).includes('/')).map(x => ({ ObjectName: x.slice(k.length), IsDirectory: false }))), { status: 200 });

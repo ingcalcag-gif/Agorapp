@@ -12,13 +12,10 @@ window.AGR_CONFIG = {
   "autorita": "[casella per le autorità]"
  },
  "indirizzi": {
-  "app_pubblica": "https://melodic-custard-8a668b.netlify.app",
-  "app_redazione": "",
-  "eventi": "",
-  "mappa": "",
-  "sportello_pubblicazione": "",
-  "sportello_segnalazioni": "",
-  "archivio": "",
+  "app_pubblica": "https://particity.it",
+  "eventi": "https://eventi.particity.it",
+  "mappa": "https://mappa.particity.it",
+  "sportello_segnalazioni": "https://sportello-segnalazioni.particity.it",
   "ricerca_indirizzi": "https://photon.komoot.io"
  },
  "collegamenti": [

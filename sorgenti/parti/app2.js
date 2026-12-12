@@ -60,8 +60,8 @@ const cittaObj = () => CITTA.find(x => x.id===citta) || CITTA[0];
 /* ---------- Mappa vera: file nostro (Protomaps) disegnato da MapLibre, tinta carta chiara e scura (T-017) ----------
    La mappa è un file proprio, costruito con Protomaps dai dati di OpenStreetMap (libro mastro § 2.4, «La mappa»): il telefono
    ne legge i soli tasselli che servono e non contatta altri servizi di mappe.
-   Dove sta: all'indirizzo della mappa nella configurazione (indirizzi.mappa, su Bunny con T-065); finché è vuoto, l'app aperta
-   dal repository (githack, prove automatiche) usa la mappa di prova di Torino in mappa/prova/; altrove resta il solo fondo.
+   Dove sta: all'indirizzo della mappa nella configurazione (indirizzi.mappa, su Bunny); sul banco di prova, cioè con l'app
+   aperta dal repository (githack, prove automatiche), sempre la mappa di prova di Torino in mappa/prova/ (sorgenti/moduli/banco.js).
    Lì il piccolo file mappa.json dice quale file usare (T-019). Il file unico .pmtiles si legge a pezzi; se il server non lo
    consente, si passa da sé alla cartella di tasselli. Stili, icone e caratteri della mappa viaggiano con l'app, in lib/
    (percorsi in MAPPA_LIB, scritti dal montaggio da sorgenti/vendor/elenco.js).
@@ -71,11 +71,10 @@ const cittaObj = () => CITTA.find(x => x.id===citta) || CITTA[0];
    I numeri civici si vedono solo mentre si sceglie un punto sulla mappa (decisione di Lorenzo del 19/11/2026). */
 /*@@MAPPA_LIB@@*/
 const MAPPA_DOVE = (() => {
-  const u = (CFG.indirizzi||{}).mappa;
-  try{ if(u) return new URL(u.replace(/\/?$/,'/'), location.href).href; }catch(e){ return ''; }
-  /* mappa di prova: l'app aperta dal repository (githack, prove automatiche) sta in …/dist/<uscita>/ */
-  const i = location.pathname.lastIndexOf('/dist/');
-  return i>=0 ? location.origin + location.pathname.slice(0, i) + '/mappa/prova/' : '';
+  /* sul banco di prova (l'app aperta dal repository, in …/dist/<uscita>/): sempre la mappa di prova */
+  if(BANCO) return BANCO + 'mappa/prova/';
+  const u = indirizzoVero('mappa');
+  try{ return u ? new URL(u.replace(/\/?$/,'/'), location.href).href : ''; }catch(e){ return ''; }
 })();
 const temaAttuale = () => document.documentElement.getAttribute('data-theme')==='dark' ? 'dark' : 'light';
 let map = null, mappaOk = false;
@@ -222,24 +221,23 @@ function civiciMappa(){
   try{ if(map.getLayer('address_label')) map.setLayoutProperty('address_label', 'visibility', st.posa ? 'visible' : 'none'); }catch(e){}
 }
 /* ---------- Eventi dell'archivio, a quadranti (T-022; libro mastro § 2.4, «La lettura degli eventi») ----------
-   L'archivio sta all'indirizzo degli eventi nella configurazione (indirizzi.eventi, su Bunny con T-065); finché è vuoto,
-   l'app aperta dal repository (githack, prove automatiche) legge l'archivio di prova in prova/archivio/, con soli eventi
-   inventati; altrove nessun evento pubblico. Quando la mappa resta ferma per mezzo secondo e la zona inquadrata sta
+   L'archivio sta all'indirizzo degli eventi nella configurazione (indirizzi.eventi, su Bunny); sul banco di prova, cioè
+   con l'app aperta dal repository (githack, prove automatiche), si legge sempre l'archivio di prova in prova/archivio/,
+   con soli eventi inventati (sorgenti/moduli/banco.js). Quando la mappa resta ferma per mezzo secondo e la zona inquadrata sta
    dentro il quadrante del centro e gli otto intorno, si caricano quei nove quadranti; da più lontano si vedono soltanto
    i numeri per regione, con l'invito ad avvicinarsi. All'apertura e al ritorno nell'app dopo più di trenta minuti si
    controlla se l'archivio è cambiato. Nessuna richiesta porta con sé identificativi, cookie o credenziali. */
 const ARCHIVIO_DOVE = (() => {
-  const u = (CFG.indirizzi||{}).eventi;
-  try{ if(u) return new URL(u.replace(/\/?$/,'/'), location.href).href; }catch(e){ return ''; }
-  const i = location.pathname.lastIndexOf('/dist/');
-  return i>=0 ? location.origin + location.pathname.slice(0, i) + '/prova/archivio/' : '';
+  if(BANCO) return BANCO + 'prova/archivio/';
+  const u = indirizzoVero('eventi');
+  try{ return u ? new URL(u.replace(/\/?$/,'/'), location.href).href : ''; }catch(e){ return ''; }
 })();
 /* Lo sportello di prova (T-038). Sul collegamento di prova l'app della redazione e l'app pubblica stanno allo stesso
    indirizzo e hanno la stessa memoria: quando lo sportello di prova della redazione ha pubblicato qualcosa, il suo
    archivio finto sta nella memoria del browser per i file, e l'app pubblica di prova legge quello al posto dell'archivio
-   del repository. Così il giro intero (pubblica, correggi, sospendi, ritira) si prova sul telefono senza Bunny. Con
-   l'indirizzo degli eventi nella configurazione (T-065) questo tratto non fa più nulla. */
-const SPORTELLO_PROVA_DOVE = !(CFG.indirizzi||{}).eventi && ARCHIVIO_DOVE ? ARCHIVIO_DOVE.replace(/prova\/archivio\/$/, 'prova/sportello/') : '';
+   del repository. Così il giro intero (pubblica, correggi, sospendi, ritira) si prova sul telefono senza Bunny. Lo
+   sportello di prova esiste soltanto sul banco di prova: fuori dal banco questo tratto non fa nulla. */
+const SPORTELLO_PROVA_DOVE = BANCO ? BANCO + 'prova/sportello/' : '';
 /* Il deposito dello sportello di prova: i percorsi diventano indirizzi finti sotto prova/sportello/, nella memoria del
    browser per i file (voce prova_sportello), che nessuno chiede alla rete. Lo usano lo sportello di pubblicazione di prova
    dell'app della redazione (T-038) e lo sportello delle segnalazioni di prova (T-051), in tutte e due le app. La memoria si

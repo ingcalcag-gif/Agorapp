@@ -71,7 +71,32 @@ function configurazione() {
   if (!cfg.titolare) throw new Error('config.js: manca il titolare');
   if (!cfg.caselle || !cfg.caselle.contatto) throw new Error('config.js: manca la casella di contatto');
   if (!cfg.caselle.autorita) throw new Error('config.js: manca la casella per le autorità');
+  controllaIndirizzi(cfg);
   return cfg;
+}
+/* Gli indirizzi della configurazione (dall'11/12/2026 i nomi veri del dominio, T-064 e T-074): ognuno, se c'è, è un
+   indirizzo https senza credenziali, percorso, domanda o àncora: l'app e il modello delle intestazioni ne usano il nome.
+   L'indirizzo dell'app pubblica c'è sempre: è il dominio del servizio, da cui l'app capisce di non essere sul banco di
+   prova (sorgenti/moduli/banco.js). */
+function controllaIndirizzi(cfg) {
+  const ind = cfg.indirizzi || {};
+  for (const [k, u] of Object.entries(ind)) {
+    if (u === '') continue;
+    let x = null; try { x = new URL(u); } catch (e) { x = null; }
+    if (typeof u !== 'string' || !x || x.protocol !== 'https:' || x.username || x.password || x.port || x.search || x.hash || x.pathname !== '/' || /\s/.test(u))
+      throw new Error('config.js: indirizzi.' + k + ' deve essere un indirizzo https senza percorso (per esempio https://eventi.esempio.it)');
+  }
+  if (!ind.app_pubblica) throw new Error('config.js: manca indirizzi.app_pubblica, il dominio del servizio');
+}
+/* Gli indirizzi che servono soltanto all'app della redazione. Restano fuori dalla configurazione scritta nell'app
+   pubblica, che non nomina l'app della redazione né i suoi sportelli (libro mastro, § 2.4: l'app della redazione sta a un
+   indirizzo separato, non collegato dall'app pubblica). La prova prove/banco.js lo controlla sulle uscite. */
+const INDIRIZZI_SOLO_REDAZIONE = ['app_redazione', 'sportello_pubblicazione', 'archivio'];
+function configurazioneDi(cfg, red) {
+  if (red) return cfg;
+  const indirizzi = Object.fromEntries(Object.entries(cfg.indirizzi || {}).filter(([k]) => !INDIRIZZI_SOLO_REDAZIONE.includes(k)));
+  // gli interruttori degli strumenti della Redazione (funzioni, T-049) restano fuori dall'app pubblica
+  return Object.assign({}, cfg, { funzioni: undefined, indirizzi });
 }
 
 const escH = require('./moduli/testo.js').esc;   // la stessa funzione dell'app (T-024)
@@ -174,9 +199,10 @@ function taglia(testo, quale, nome) {
 // Moduli separati (QB-1), montati in moduli.js prima dell'app, nell'ordine in cui dipendono l'uno dall'altro:
 // testi come testo (T-024), memoria del telefono (T-026), formato degli eventi (T-020), eventi nascosti (T-045, T-046),
 // quadranti (T-021), lettura dell'archivio (T-022), mappa conservata sul telefono (T-029), avvisi delle novità (T-031),
-// segnalazione di un evento con la busta chiusa e il piccolo compito (T-050-T-052).
+// segnalazione di un evento con la busta chiusa e il piccolo compito (T-050-T-052), il banco di prova (11/12/2026:
+// l'app aperta dal repository usa le cose finte, altrove gli indirizzi veri della configurazione).
 // Nel browser stanno in window.AGR_MODULI.
-const JS_MODULI = ['testo.js', 'memoria.js', 'eventi.js', 'nascosti.js', 'quadranti.js', 'archivio.js', 'mappa-locale.js', 'avvisi.js', 'segnalazione.js'];
+const JS_MODULI = ['testo.js', 'memoria.js', 'eventi.js', 'nascosti.js', 'quadranti.js', 'archivio.js', 'mappa-locale.js', 'avvisi.js', 'segnalazione.js', 'banco.js'];
 // Solo nell'app della redazione: chiavi, cassaforte e marcatore (T-034, T-037); pacchetto firmato (T-038); file Excel
 // letti e scritti con codice nostro (T-042, decisione del 24/11/2026: al posto di SheetJS); le parole delle password
 // degli eventi nascosti (T-045, decisione del 25/11/2026); i nomi di persona nei testi degli eventi, per gli strumenti dei
@@ -246,8 +272,8 @@ function monta(cfg, quale = 'pubblica', opzioni = {}) {
     red ? ['(window.AGR_MODULI = window.AGR_MODULI || {}).regioni = ' + JSON.stringify(JSON.parse(leggi(DATI, 'regioni.json')).regioni) + ';'] : []).join('\n');
 
   const file = {
-    // gli interruttori degli strumenti della Redazione (funzioni, T-049) restano fuori dall'app pubblica
-    'config.js': '/* Configurazione montata da sorgenti/config.js: non modificare qui. */\nwindow.AGR_CONFIG = ' + JSON.stringify(red ? cfg : Object.assign({}, cfg, { funzioni: undefined }), null, 1) + ';\n',
+    // nell'app pubblica senza gli interruttori degli strumenti della Redazione e senza gli indirizzi della sola redazione
+    'config.js': '/* Configurazione montata da sorgenti/config.js: non modificare qui. */\nwindow.AGR_CONFIG = ' + JSON.stringify(configurazioneDi(cfg, red), null, 1) + ';\n',
     'app.css': compattaCss(css, leggibile) + '\n',
     'traduzioni.js': traduzioni + '\n',
     'moduli.js': compattaJs(moduli, 'moduli.js', leggibile) + '\n',
@@ -416,4 +442,4 @@ function main() {
 if (require.main === module) {
   try { main(); } catch (e) { console.error(e.message); process.exit(1); }
 }
-module.exports = { monta, configurazione, riempi, fileVendor, completa, uscita, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI };
+module.exports = { monta, configurazione, controllaIndirizzi, INDIRIZZI_SOLO_REDAZIONE, riempi, fileVendor, completa, uscita, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI };

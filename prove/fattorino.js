@@ -12,8 +12,10 @@
       (nessuna rete): spazio vuoto e contrassegno; file a scadenza breve per ultimi; niente ricarichi inutili; file e
       cartelle tolti dal montaggio tolti anche dallo spazio; spazio di un altro (senza contrassegno o con un altro
       contrassegno) lasciato intatto; nelle prove le cartelle degli altri rami intatte; password sbagliata; elenco
-      illeggibile; server fuori dall'Unione, recinti e nomi sbagliati rifiutati prima di ogni richiesta; mai la password
-      nei messaggi; in tutta la prova nessuna cancellazione fuori dal recinto e mai quella della radice. */
+      illeggibile; tempo massimo per ogni richiesta (un'archiviazione che non risponde, o una risposta che non finisce,
+      si interrompe e si ritenta fino a tre volte; un solo inciampo non ferma la consegna); server fuori dall'Unione,
+      recinti e nomi sbagliati rifiutati prima di ogni richiesta; mai la password nei messaggi; in tutta la prova
+      nessuna cancellazione fuori dal recinto e mai quella della radice. */
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -139,7 +141,7 @@ async function prova() {
   for (const f of lavori) if (!/^permissions:\n {2}contents: read$/m.test(y[f])) err(f + ': permessi di sola lettura sul repository');
 
   /* 3 */
-  const { consegna, argomenti, SERVER_AMMESSI, FILE_CONTRASSEGNO } = await import('../strumenti/consegna-bunny.mjs');
+  const { consegna, argomenti, SERVER_AMMESSI, FILE_CONTRASSEGNO, TEMPO_MASSIMO } = await import('../strumenti/consegna-bunny.mjs');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fattorino-'));
   const scriviCartella = (nome, file) => { const c = path.join(tmp, nome); fs.rmSync(c, { recursive: true, force: true }); for (const [f, t] of Object.entries(file)) { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), t); } return c; };
   const APP = { 'index.html': '<!doctype html>uno', 'sw.js': '/* v1 */', 'app.js': 'a()', 'avvisi.json': '[]', 'emergenza.json': '{}', 'lib/mappa.js': 'm()', 'testi/it/note.html': 'n', '.well-known/tdmrep.json': '[]', 'vecchia/dentro/x.js': 'x', 'tolto.js': 't' };
@@ -198,6 +200,27 @@ async function prova() {
     scriviCartella('pubblica', Object.assign({}, APP2, { 'nuovo.js': 'n' })); A.guasti.elenco = true;
     await fermato('un elenco che Bunny non dà', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica' }, /non risponde/);
     A.guasti.elenco = false; scriviCartella('pubblica', APP2);
+    /* tempo massimo (11/12/2026): un'archiviazione che non risponde non tiene fermo il lavoro. Ogni richiesta porta il
+       segnale che la interrompe; le archiviazioni finte qui sotto restano mute finché quel segnale non scatta. */
+    const appesa = o => new Promise((ok, no) => { if (!o.signal) return; if (o.signal.aborted) return no(o.signal.reason); o.signal.addEventListener('abort', () => no(o.signal.reason)); });
+    let tentativi = 0, senzaSegnale = 0, t0 = Date.now();
+    const muta = (u, o) => { tentativi++; if (!o.signal) senzaSegnale++; return appesa(o); };
+    if (await fermato('un\'archiviazione che non risponde', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: muta, tempo: 40 }, /non risponde .*nessuna risposta entro 40 millisecondi/) !== 0) err('consegna: la prova del tempo massimo ha toccato l\'archiviazione finta');
+    if (tentativi !== 3) err('consegna: una richiesta senza risposta si ritenta fino a tre volte (tentativi: ' + tentativi + ')');
+    if (senzaSegnale) err('consegna: ogni richiesta deve portare il segnale del tempo massimo');
+    if (Date.now() - t0 > 5000) err('consegna: con un tempo massimo di 40 millisecondi la consegna doveva fermarsi subito');
+    /* la risposta comincia, ma il suo contenuto non arriva mai: vale lo stesso tempo massimo */
+    tentativi = 0;
+    const aMeta = async (u, o) => { tentativi++; return { status: 200, text: () => appesa(o), json: () => appesa(o) }; };
+    await fermato('una risposta che non finisce', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: aMeta, tempo: 40 }, /nessuna risposta entro 40 millisecondi/);
+    if (tentativi !== 3) err('consegna: una risposta che non finisce si ritenta fino a tre volte (tentativi: ' + tentativi + ')');
+    /* un inciampo solo: la prima richiesta resta appesa, poi Bunny risponde, e la consegna riesce */
+    let prima = true;
+    const inciampa = (u, o) => { if (prima) { prima = false; return appesa(o); } return A.richiesta(u, o); };
+    r = await fai({ cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: inciampa, tempo: 40 });
+    if (r.caricati !== 0 || r.uguali !== Object.keys(APP2).length || r.tolti !== 0) err('consegna: dopo una sola richiesta rimasta appesa la consegna doveva riuscire senza cambiare nulla: ' + JSON.stringify(r));
+    for (const sbagliato of [0, -1, NaN, 'un minuto']) if (await fermato('un tempo massimo che non è un numero maggiore di zero', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', tempo: sbagliato }, /tempo massimo/) !== 0) err('consegna: con un tempo massimo sbagliato è partita una richiesta');
+    if (TEMPO_MASSIMO !== 60000) err('consegna: il tempo massimo di una richiesta è un minuto (60000 millisecondi)');
     /* argomenti sbagliati: fermati prima di ogni richiesta */
     for (const [che, o] of [
       ['un recinto per l\'app pubblica', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', prefisso: 'prove/x/pubblica/' }],

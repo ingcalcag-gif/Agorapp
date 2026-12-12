@@ -1,0 +1,139 @@
+/* Prova: i tre sportelli montati per Bunny, pronti da incollare (11/12/2026, giorno 3 della Fase 2; voci T-038, T-051,
+   T-053 e T-065; libro mastro, § 2.4, «Le chiavi»; documenti: docs/sportello-pubblicazione.md, docs/segnalazioni.md,
+   docs/archivio.md).
+
+   I file montati stanno in sportelli/montati/, uno per sportello, con il nome dello script di Bunny in cui vanno
+   incollati. La logica di ogni sportello la provano prove/sportello.js, prove/segnalazioni.js e prove/archivio-registri.js;
+   qui si controlla ciò che vale per i file pronti.
+
+   1. Sono quelli che i sorgenti producono oggi (come dist/: non si modificano a mano), e nella cartella non c'è altro.
+   2. La testata dice il nome del servizio della configurazione, lo sportello, il suo indirizzo e la versione; la versione
+      è l'impronta del contenuto; nessun segnaposto è rimasto.
+   3. Nessun segreto dentro: niente che abbia la forma di una chiave o di una password, nessun valore scritto per le
+      variabili dello script; nessuna lettura dell'indirizzo di chi scrive.
+   4. Ogni file parte, e senza toccare l'archiviazione: con tutte le variabili, a chi apre l'indirizzo dal browser dice
+      quale sportello è e la sua versione; se manca una variabile o un segreto risponde «configurazione» con il nome di
+      ciò che manca (mai un valore) e non fa nessuna richiesta all'archiviazione; con un server dell'archiviazione
+      fuori dall'Unione europea lo stesso; senza la variabile del server usa Francoforte.
+   5. La password di uno spazio parte soltanto verso un server dell'archiviazione dell'Unione, e soltanto verso il
+      proprio spazio. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { RADICE, config, esito, eseguiDaSola } = require('./comune.js');
+
+const SEGRETI = { CHIAVE_SPAZIO_EVENTI: 'parola-inventata-degli-eventi-1f3a', CHIAVE_SPAZIO_RISERVATO: 'parola-inventata-del-riservato-9c2e' };
+const VARIABILI = { SPAZIO_EVENTI: 'eventi-inventati', SPAZIO_RISERVATO: 'riservato-inventato', ORIGINE_APP: 'https://app.example', ORIGINE_REDAZIONE: 'https://redazione.example' };
+const ATTESE = {
+  pubblicazione: ['SPAZIO_EVENTI', 'CHIAVE_SPAZIO_EVENTI', 'SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'],
+  segnalazioni: ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_APP', 'ORIGINE_REDAZIONE'],
+  archivio: ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'],
+};
+const SERVER_UE = ['storage.bunnycdn.com', 'se.storage.bunnycdn.com'];
+/* ciò che ha la forma di un segreto: le stesse forme del controllo finale delle uscite, più le password degli spazi di
+   Bunny (un identificativo con i trattini) e una riga che assegna un valore a una variabile dello script */
+const FORME = [
+  ['chiave privata', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['chiave privata JWK', /"d"\s*:\s*"[A-Za-z0-9_-]{40,}"/],
+  ['gettone di un servizio', /\b(?:sk-(?:ant-|proj-|live_|test_)?[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})\b/],
+  ['password di uno spazio di Bunny', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12,}(?:-[0-9a-f]{4}-[0-9a-f]{4})?\b/i],
+  ['valore scritto per una variabile dello script', /\b(?:CHIAVE_SPAZIO_[A-Z]+|SPAZIO_[A-Z]+|ORIGINE_[A-Z]+|SERVER_SPAZIO)\b\s*[:=]\s*["'`][^"'`]+["'`]/],
+];
+
+async function prova() {
+  const e = esito('Sportelli montati per Bunny, pronti da incollare');
+  const err = t => e.errori.push(t);
+  const M = await import('../strumenti/monta-sportello.mjs');
+  const cfg = config(), cartella = path.join(RADICE, M.CARTELLA_MONTATI);
+  const attesi = M.fileMontati();
+
+  /* 1 */
+  const presenti = fs.existsSync(cartella) ? fs.readdirSync(cartella).sort() : [];
+  for (const f of presenti) if (!(f in attesi) && f !== 'LEGGIMI.md') err(`${M.CARTELLA_MONTATI}/${f}: file in più; nella cartella stanno soltanto i tre sportelli montati e il loro LEGGIMI`);
+  for (const [f, testo] of Object.entries(attesi)) {
+    if (!presenti.includes(f)) { err(`${M.CARTELLA_MONTATI}/${f}: manca; node strumenti/monta-sportello.mjs --scrivi`); continue; }
+    if (fs.readFileSync(path.join(cartella, f), 'utf8') !== testo) err(`${M.CARTELLA_MONTATI}/${f}: non è quello che i sorgenti producono; node strumenti/monta-sportello.mjs --scrivi`);
+  }
+
+  const versioni = [];
+  for (const [quale, s] of Object.entries(M.SPORTELLI)) {
+    const testo = attesi[s.file], qui = s.file + ': ';
+    /* 2 */
+    const testa = testo.slice(0, testo.indexOf('*/'));
+    const v = (testa.match(/Versione ([0-9a-f]{12}):/) || [])[1] || '';
+    if (!testa.startsWith('/* ' + cfg.nome + ' · ')) err(qui + 'la testata deve cominciare con il nome del servizio della configurazione');
+    if (!testa.includes('«' + s.file.replace(/\.js$/, '') + '»')) err(qui + 'la testata deve dire il nome dello script di Bunny');
+    if (cfg.indirizzi[s.indirizzo] && !testa.includes('(' + cfg.indirizzi[s.indirizzo] + ')')) err(qui + 'la testata deve dire l\'indirizzo dello sportello della configurazione');
+    if (cfg.indirizzi[s.indirizzo] && new URL(cfg.indirizzi[s.indirizzo]).hostname.split('.')[0] !== s.file.replace(/\.js$/, '')) err(qui + 'il nome del file deve essere il nome dello sportello nel dominio (' + cfg.indirizzi[s.indirizzo] + ')');
+    if (!v) err(qui + 'la testata non dice la versione');
+    const corpo = testo.slice(testo.indexOf('*/') + 3);
+    const conSegnaposto = corpo.replace('const VERSIONE_SPORTELLO = ' + JSON.stringify(v) + ';', 'const VERSIONE_SPORTELLO = ' + M.SEGNAPOSTO_VERSIONE + ';');
+    if (conSegnaposto === corpo || M.versioneDi(conSegnaposto) !== v) err(qui + 'la versione non è l\'impronta del contenuto');
+    if (/\/\*@@[A-Z]+@@\*\//.test(testo)) err(qui + 'resta un segnaposto');
+    if (quale === 'archivio' && !testo.includes('const NOME = ' + JSON.stringify(cfg.nome) + ';')) err(qui + 'lo sportello dell\'archivio deve portare il nome del servizio della configurazione');
+    versioni.push(s.file.replace(/\.js$/, '') + ' ' + v + ' (' + Math.round(Buffer.byteLength(testo) / 1024) + ' KB)');
+
+    /* 3 */
+    const codice = testo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const [nome, re] of FORME) if (re.test(testo)) err(qui + 'contiene qualcosa con la forma di un segreto (' + nome + ')');
+    if (/x-forwarded-for|x-real-ip|remoteAddr|remote_addr|\.ip\b/i.test(codice)) err(qui + 'lo sportello non deve leggere l\'indirizzo di chi scrive');
+    for (const k of ATTESE[quale]) if (!new RegExp("amb\\('" + k + "'\\)|'" + k + "'").test(codice)) err(qui + 'non legge la variabile ' + k);
+    for (const vecchio of ['ZONA_EVENTI', 'ZONA_RISERVATA', 'CHIAVE_ZONA_', 'STORAGE_HOST']) if (codice.includes(vecchio)) err(qui + 'usa ancora il nome di prima ' + vecchio);
+
+    /* 4 e 5: il file parte in un mondo finto, con un'archiviazione che annota ogni richiesta */
+    const richieste = [];
+    const archiviazione = async (u, o = {}) => { const x = new URL(u); richieste.push({ host: x.host, spazio: x.pathname.split('/')[1], chiave: (o.headers || {}).AccessKey || '', protocollo: x.protocol }); return new Response('', { status: 404 }); };
+    const AMB = Object.assign({}, VARIABILI, SEGRETI, { SERVER_SPAZIO: 'se.storage.bunnycdn.com' });
+    let gestore = null;
+    const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: AMB }, fetch: archiviazione, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
+    mondo.self = mondo;
+    try { vm.runInNewContext(testo.replace(/^import .*$/gm, ''), mondo); } catch (x) { err(qui + 'il file montato non parte: ' + x.message); continue; }
+    if (typeof gestore !== 'function') { err(qui + 'non consegna a Bunny la funzione che riceve le richieste'); continue; }
+    if (richieste.length) err(qui + 'all\'avvio fa richieste all\'archiviazione');
+    const chiedi = async (metodo, corpo) => { const x = await gestore(new Request('https://sportello.example/', Object.assign({ method: metodo, headers: { origin: 'https://redazione.example' } }, corpo ? { body: corpo } : {}))); const t = await x.text(); let j = null; try { j = JSON.parse(t); } catch (y) { j = null; } return { stato: x.status, testo: t, corpo: j || {} }; };
+    const senzaSegreti = (r, dove) => { for (const [k, val] of Object.entries(Object.assign({}, SEGRETI, { SPAZIO_EVENTI: VARIABILI.SPAZIO_EVENTI, SPAZIO_RISERVATO: VARIABILI.SPAZIO_RISERVATO }))) if (r.testo.includes(val)) err(qui + dove + ': la risposta contiene il valore di ' + k); };
+
+    let r = await chiedi('GET');
+    if (r.stato !== 405 || r.corpo.motivo !== 'forma' || r.corpo.sportello !== quale || r.corpo.versione !== v) err(qui + 'a chi apre l\'indirizzo dal browser deve dire sportello e versione (405): ' + r.testo.slice(0, 160));
+    if (richieste.length) err(qui + 'una richiesta dal browser non deve toccare l\'archiviazione');
+    senzaSegreti(r, 'richiesta dal browser');
+
+    for (const k of ATTESE[quale]) {
+      const tolto = AMB[k]; delete AMB[k]; richieste.length = 0;
+      for (const metodo of ['GET', 'POST']) {
+        r = await chiedi(metodo, metodo === 'POST' ? '{"porta":"aperta","operazione":"lucchetto"}' : null);
+        if (r.stato !== 500 || r.corpo.motivo !== 'configurazione' || JSON.stringify(r.corpo.manca) !== JSON.stringify([k])) err(qui + `senza ${k} (${metodo}) deve rispondere «configurazione» nominando ${k}: ` + r.testo.slice(0, 160));
+        senzaSegreti(r, 'senza ' + k);
+      }
+      if (richieste.length) err(qui + `senza ${k} non deve fare richieste all'archiviazione (ne ha fatte ${richieste.length})`);
+      AMB[k] = tolto;
+    }
+    for (const fuori of ['uk.storage.bunnycdn.com', 'ny.storage.bunnycdn.com', 'storage.bunnycdn.com.esempio.invalid', 'esempio.invalid']) {
+      AMB.SERVER_SPAZIO = fuori; richieste.length = 0;
+      r = await chiedi('POST', '{"porta":"aperta","operazione":"lucchetto"}');
+      if (r.stato !== 500 || r.corpo.motivo !== 'configurazione' || JSON.stringify(r.corpo.manca) !== JSON.stringify(['SERVER_SPAZIO'])) err(qui + `con il server ${fuori} deve rispondere «configurazione» nominando SERVER_SPAZIO: ` + r.testo.slice(0, 160));
+      if (richieste.length) err(qui + `con il server ${fuori} la password non deve partire (richieste: ${richieste.length})`);
+    }
+    /* con tutto a posto una consegna tocca l'archiviazione: solo server dell'Unione, solo lo spazio della propria password */
+    for (const serverScelto of ['se.storage.bunnycdn.com', '']) {
+      if (serverScelto) AMB.SERVER_SPAZIO = serverScelto; else delete AMB.SERVER_SPAZIO;
+      richieste.length = 0;
+      r = await chiedi('POST', quale === 'segnalazioni' ? '{"porta":"aperta","operazione":"lucchetto"}' : '{"tipo":"pacchetto-redazione"}');
+      senzaSegreti(r, 'consegna');
+      const attesoHost = serverScelto || 'storage.bunnycdn.com';
+      for (const x of richieste) {
+        if (x.protocollo !== 'https:' || x.host !== attesoHost || !SERVER_UE.includes(x.host)) err(qui + 'una richiesta all\'archiviazione è partita verso ' + x.host + ' invece che verso ' + attesoHost);
+        const giusta = x.spazio === VARIABILI.SPAZIO_EVENTI ? SEGRETI.CHIAVE_SPAZIO_EVENTI : x.spazio === VARIABILI.SPAZIO_RISERVATO ? SEGRETI.CHIAVE_SPAZIO_RISERVATO : null;
+        if (!giusta || x.chiave !== giusta) err(qui + 'una richiesta porta la password sbagliata per lo spazio «' + x.spazio + '»');
+        if (quale !== 'pubblicazione' && x.spazio !== VARIABILI.SPAZIO_RISERVATO) err(qui + 'questo sportello deve toccare soltanto lo spazio riservato');
+      }
+      if (quale === 'segnalazioni' && !richieste.length) err(qui + 'con tutte le variabili la richiesta del lucchetto deve arrivare all\'archiviazione' + (serverScelto ? '' : ' (senza SERVER_SPAZIO: Francoforte)'));
+    }
+  }
+  e.note.push('versioni: ' + versioni.join('; '));
+  return e;
+}
+
+module.exports = { prova };
+eseguiDaSola(module, prova);

@@ -35,15 +35,25 @@ module.exports = {
     autorita: '[casella per le autorità]',
   },
 
-  // Indirizzi base. Vuoto = non ancora esistente (la voce del piano che lo crea è indicata accanto).
+  // Indirizzi base: i nomi del dominio del servizio su Bunny, dall'11/12/2026 (T-064, T-074; piano della Fase 2, R4;
+  // documento «Particity — Giorno 3: spazi, zone di consegna e nomi su Bunny»). Sempre https, senza percorso.
+  // Chi li usa. L'app aperta dal dominio del servizio (o da qualunque indirizzo che non sia il repository) usa questi
+  // indirizzi. L'app aperta dal repository, cioè il collegamento di prova (githack) e le prove automatiche, è «sul
+  // banco di prova» e usa SEMPRE le cose finte del repository (eventi inventati di prova/archivio/, mappa di prova di
+  // Torino, sportelli di prova nel browser), anche con questi indirizzi scritti: sorgenti/moduli/banco.js. Per questo
+  // scrivere un indirizzo qui non «accende» nulla sul banco di prova, e le prove non contattano mai il servizio vero.
+  // Il dominio del servizio è quello di app_pubblica: su quel dominio, e su tutti i suoi nomi, il banco non c'è mai.
+  // Le copie di prova dei rami stanno su https://prove.particity.it/prove/<ramo>/ (spazio delle prove, le porta il
+  // fattorino): l'app non contatta quel nome, quindi non sta in questo elenco.
+  // Vuoto = non ancora esistente.
   indirizzi: {
-    app_pubblica: 'https://melodic-custard-8a668b.netlify.app', // oggi Netlify; dominio nuovo con T-074
-    app_redazione: '',            // T-033, T-065
-    eventi: '',                   // archivio degli eventi su Bunny: T-021, T-065
-    mappa: '',                    // file della mappa e mappa.json su Bunny: T-065. Vuoto = prova di Torino in mappa/prova/ (solo dal repository)
-    sportello_pubblicazione: '',  // T-038, T-065
-    sportello_segnalazioni: '',   // T-051, T-065
-    archivio: '',                 // archivio dei registri: T-053, T-065
+    app_pubblica: 'https://particity.it',               // l'app pubblica, dal giorno del lancio (decisione A6; T-074, T-081)
+    app_redazione: 'https://redazione.particity.it',    // l'app della redazione, non indicizzata e con accesso protetto (T-033, T-065)
+    eventi: 'https://eventi.particity.it',              // archivio pubblico degli eventi (T-021, T-065)
+    mappa: 'https://mappa.particity.it',                // file della mappa e mappa.json (T-065, T-073)
+    sportello_pubblicazione: 'https://sportello-eventi.particity.it',       // T-038, T-065
+    sportello_segnalazioni: 'https://sportello-segnalazioni.particity.it', // T-051, T-065; l'app pubblica lo usa solo con segnalazioni.sportello (T-071)
+    archivio: 'https://sportello-archivio.particity.it',                    // sportello dell'archivio dei registri: T-053, T-065
     ricerca_indirizzi: 'https://photon.komoot.io', // Photon (komoot, Germania), § 2.4
   },
 
@@ -57,11 +67,12 @@ module.exports = {
   // Il modulo «Segnala» (T-050, T-051; § 7.5, misura 3). sportello: false = la segnalazione parte con il messaggio di
   // posta già compilato verso la casella per gli utenti (soluzione ponte, anche al lancio); true = parte, chiusa, per lo
   // sportello delle segnalazioni (indirizzi.sportello_segnalazioni). Si accende con T-071, dopo l'allacciamento (T-065).
-  // Sul collegamento di prova il modulo usa lo sportello di prova quando questo ha il lucchetto (decisione del 26/11/2026).
+  // Sul banco di prova (l'app aperta dal repository) il modulo usa lo sportello di prova quando questo ha il lucchetto
+  // (decisione del 26/11/2026), qualunque cosa dica questo interruttore.
   segnalazioni: { sportello: false },
 
-  // Strumenti che aspettano una decisione prima dell'uso. false = spento con lo sportello vero (con lo sportello di prova
-  // funziona sugli eventi inventati). esporta_assistenza: «Esporta per assistenza» (T-049; § 2.6), si accende soltanto
+  // Strumenti che aspettano una decisione prima dell'uso. false = spento con lo sportello vero (con lo sportello di prova,
+  // cioè sul banco di prova, funziona sugli eventi inventati). esporta_assistenza: «Esporta per assistenza» (T-049; § 2.6), si accende soltanto
   // dopo il sì nella revisione finale del libro mastro (sezione 6 del piano).
   funzioni: { esporta_assistenza: false },
 

@@ -2,16 +2,17 @@
    Da qui l'app della redazione parla con lo sportello di pubblicazione: forma il pacchetto, lo firma con la chiave del
    dispositivo (sorgenti/moduli/pacchetto.js, sorgenti/moduli/chiavi.js) e lo consegna.
 
-   Dove lo consegna. Quando la configurazione ha l'indirizzo dello sportello (Bunny, T-065), il pacchetto parte per
-   quell'indirizzo. Finché l'indirizzo è vuoto c'è lo «sportello di prova»: la stessa logica dello sportello vero
-   (sportelli/pubblicazione.js) gira qui, dentro il browser, con un archivio finto tenuto nella memoria del browser per
-   i file. Sul collegamento di prova l'app pubblica sta allo stesso indirizzo e legge quell'archivio (app2.js): così il
-   giro intero si prova sul telefono senza Bunny, con soli eventi inventati. Nulla esce dal dispositivo.
+   Dove lo consegna. Fuori dal banco di prova il pacchetto parte per l'indirizzo dello sportello nella configurazione
+   (Bunny, T-065). Sul banco di prova, cioè con l'app aperta dal repository (sorgenti/moduli/banco.js), c'è sempre lo
+   «sportello di prova»: la stessa logica dello sportello vero (sportelli/pubblicazione.js) gira qui, dentro il browser,
+   con un archivio finto tenuto nella memoria del browser per i file. Lì l'app pubblica sta allo stesso indirizzo e
+   legge quell'archivio (app2.js): così il giro intero si prova senza Bunny, con soli eventi inventati, e nulla esce dal
+   dispositivo.
 
    Le chiavi ammesse dallo sportello non viaggiano mai in un pacchetto: allo sportello vero le consegna il Responsabile
    infrastruttura con i file della schermata «Chiavi»; allo sportello di prova le consegna il comando qui sotto. */
 const SPORTELLO = (() => {
-  const vero = (CFG.indirizzi||{}).sportello_pubblicazione || '';
+  const vero = indirizzoVero('sportello_pubblicazione');
   const base = SPORTELLO_PROVA_DOVE;
   const diProva = () => !vero && !!base && !!MEM.file && !!MODULI.sportello;
   let logica = null;

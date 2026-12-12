@@ -266,8 +266,9 @@ function fScheda(e){
    Due modi d'invio (decisioni del 26/11/2026). Con lo sportello il telefono chiede il lucchetto e il piccolo compito,
    chiude la segnalazione nella busta, risolve il compito e la deposita (sorgenti/moduli/segnalazione.js,
    sportelli/segnalazioni.js). Con la posta (il ponte) il modulo prepara il messaggio già compilato verso la casella per
-   gli utenti, e lo manda la persona dalla sua app di posta. Sul sito vero si usa la posta finché segnalazioni.sportello
-   non si accende (T-071); sul collegamento di prova lo sportello di prova, quando ha il lucchetto, altrimenti la posta.
+   gli utenti, e lo manda la persona dalla sua app di posta. Fuori dal banco di prova si usa la posta finché
+   segnalazioni.sportello non si accende (T-071); sul banco di prova (l'app aperta dal repository) lo sportello di
+   prova, quando ha il lucchetto, altrimenti la posta.
    Se lo sportello rifiuta o non risponde, il modulo propone la posta.
    Nulla resta sul telefono (regola 4): il modulo vive soltanto in st.segn, nella pagina aperta; chiudi() lo toglie, e dopo
    l'invio restano solo evento e titolo per il messaggio di conferma. Nessun identificativo del telefono, nessuna
@@ -275,7 +276,7 @@ function fScheda(e){
 const MOTIVI_SEGN = {dati:'Dati dell’evento errati', annullato:'Annullato o rinviato', nome:'Nome o altro dato personale da togliere', illecito:'Contenuto che ritieni illecito', altro:'Altro'};
 const BUONA_FEDE = 'Confermo di ritenere in buona fede che le informazioni e le affermazioni di questa segnalazione siano esatte e complete.';
 const casellaUtenti = () => String((CFG.caselle||{}).contatto || '');
-const segnVero = () => (CFG.indirizzi||{}).sportello_segnalazioni || '';
+const segnVero = () => indirizzoVero('sportello_segnalazioni');
 let segnProva = null;
 /* lo sportello delle segnalazioni di prova: la stessa logica dello sportello vero, sull'archivio finto dello sportello di prova;
    l'app pubblica usa soltanto la porta aperta, la redazione anche quella firmata (con il pacchetto) */

@@ -51,6 +51,34 @@ Copia di prova con un altro nome: `npm run build` (o da sola `npm run build:prov
 
 `config.js` contiene anche gli indirizzi che l'app può nominare: `indirizzi` (servizi che il telefono contatta) e `collegamenti` (pagine che apre solo al tocco). La prova `prove/indirizzi.js` fallisce se nell'app compare un altro indirizzo esterno.
 
+### Gli indirizzi veri e il banco di prova
+
+Dall'11/12/2026 (T-064, T-074) `indirizzi` porta i nomi veri del dominio del servizio su Bunny:
+
+| Voce | Indirizzo | Che cosa c'è |
+| --- | --- | --- |
+| `app_pubblica` | `https://particity.it` | L'app pubblica, dal giorno del lancio; è anche «il dominio del servizio» |
+| `app_redazione` | `https://redazione.particity.it` | L'app della redazione |
+| `eventi` | `https://eventi.particity.it` | L'archivio pubblico degli eventi |
+| `mappa` | `https://mappa.particity.it` | Il file della mappa e `mappa.json` |
+| `sportello_pubblicazione` | `https://sportello-eventi.particity.it` | Lo sportello di pubblicazione |
+| `sportello_segnalazioni` | `https://sportello-segnalazioni.particity.it` | Lo sportello delle segnalazioni |
+| `archivio` | `https://sportello-archivio.particity.it` | Lo sportello dell'archivio dei registri |
+| `ricerca_indirizzi` | `https://photon.komoot.io` | La ricerca degli indirizzi (Photon) |
+
+Le copie di prova dei rami stanno su `https://prove.particity.it/prove/<ramo>/pubblica/` e `…/redazione/`: le porta il fattorino nello spazio delle prove. L'app non contatta quel nome, quindi non è tra gli `indirizzi`.
+
+Chi usa questi indirizzi lo decide una regola sola, `sorgenti/moduli/banco.js`:
+
+- **sul banco di prova**, cioè con l'app aperta dal repository (il collegamento di prova di githack e le prove automatiche, che la servono da `…/dist/<uscita>/`), l'app usa sempre le cose finte del repository: gli eventi inventati di `prova/archivio/`, la mappa di prova di Torino in `mappa/prova/`, gli sportelli di prova che girano nel browser. Non contatta mai archivio, mappa e sportelli veri, nemmeno dopo il lancio: le prove automatiche non toccano il servizio vero e nessun evento reale passa da GitHub;
+- **da ogni altro indirizzo** (l'app sul suo nome, le copie di prova dei rami su Bunny) l'app usa gli indirizzi della configurazione, e nessuna cosa finta.
+
+Il banco si riconosce dal tratto `/dist/` nel percorso della pagina: il fattorino porta su Bunny il contenuto di `dist/pubblica` e `dist/redazione`, senza la cartella `dist`. Sul dominio del servizio (quello di `app_pubblica`, con tutti i suoi nomi) il banco non c'è mai, qualunque sia il percorso. Quindi scrivere un indirizzo nella configurazione non «accende» nulla sul banco di prova; lo accende per chi apre l'app da Bunny.
+
+Nel codice dell'app nessuno legge `indirizzi` per conto suo: si usa `indirizzoVero('<voce>')` (vuoto sul banco) e, per sapere se si è sul banco, `BANCO` (`sorgenti/parti/app1.js`). Fa eccezione la ricerca degli indirizzi, che è la stessa dentro e fuori dal banco. La ricerca degli indirizzi resta l'unico servizio esterno che le prove «chiamano», e ogni richiesta delle prove verso l'esterno è bloccata.
+
+Il montaggio controlla che ogni indirizzo sia `https`, senza percorso, e che `app_pubblica` ci sia. Nell'app pubblica la configurazione arriva senza gli indirizzi che servono soltanto alla redazione (`app_redazione`, `sportello_pubblicazione`, `archivio`): l'app pubblica non nomina l'app della redazione né i suoi sportelli. Prove: `prove/banco.js` (la regola, la configurazione, le uscite) e `prove/browser/banco.js` (le due app dentro e fuori dal banco); `prove/browser/richieste.js` controlla che sul banco nessun indirizzo vero venga chiesto.
+
 ## I pezzi
 
 - `build.js`: il programma di montaggio; `package.json`: terser, lo strumento che compatta il codice (prima volta: `npm ci` qui); `controllo-uscita.js`: compattazione e controllo finale delle uscite; `intestazioni.json`: il modello delle intestazioni di sicurezza (T-060, `docs/montaggio.md`).
@@ -72,7 +100,7 @@ Copia di prova con un altro nome: `npm run build` (o da sola `npm run build:prov
   - app6: tocchi (`data-az`), tastiera, avvio.
 - `parti/sezioni.js`: Agorà e Progetti in forma dimostrativa, montato a parte in `sezioni.js`; i contenuti d'esempio arrivano da `anteprime/` (sezione qui sotto).
 - `parti/traduzioni.js`: testi in EN ES FR AR (`window.AGR_TR`, chiave = testo italiano, una riga di JSON).
-- `moduli/`: le parti nuove, scritte come moduli separati con le loro prove (piano di adeguamento, QB-1). Ogni modulo funziona nel browser (in `window.AGR_MODULI`) e in Node (`require`), così lo usano allo stesso modo l'app, gli strumenti e, più avanti, lo sportello. `testo.js`: l'unica funzione che protegge i caratteri speciali, `esc()`, e il controllo dei collegamenti, solo https (T-024; `docs/testi-come-testo.md`); `memoria.js`: tutto ciò che l'app salva sul telefono, con l'elenco chiuso delle chiavi, il trasloco dei nomi di prima e la pulizia delle chiavi delle funzioni tolte (T-026; `docs/dati-locali.md`): nessun altro file usa la memoria del browser; `mappa-locale.js`: i tasselli della mappa conservati sul telefono, fino a 50 MB (T-029); `avvisi.js`: gli avvisi delle novità (T-031); `eventi.js`: formato pubblico degli eventi e unica funzione di controllo (T-020); `quadranti.js`: griglia dei quadranti, regioni, scrittura e lettura dell'archivio (T-021); `archivio.js`: lettura dell'archivio nell'app pubblica, con la copia sul telefono degli eventi delle zone consultate (T-022). Descritti in `docs/formato-eventi.md`; il montaggio li mette in `moduli.js`, caricato prima dell'app.
+- `moduli/`: le parti nuove, scritte come moduli separati con le loro prove (piano di adeguamento, QB-1). Ogni modulo funziona nel browser (in `window.AGR_MODULI`) e in Node (`require`), così lo usano allo stesso modo l'app, gli strumenti e, più avanti, lo sportello. `testo.js`: l'unica funzione che protegge i caratteri speciali, `esc()`, e il controllo dei collegamenti, solo https (T-024; `docs/testi-come-testo.md`); `memoria.js`: tutto ciò che l'app salva sul telefono, con l'elenco chiuso delle chiavi, il trasloco dei nomi di prima e la pulizia delle chiavi delle funzioni tolte (T-026; `docs/dati-locali.md`): nessun altro file usa la memoria del browser; `mappa-locale.js`: i tasselli della mappa conservati sul telefono, fino a 50 MB (T-029); `avvisi.js`: gli avvisi delle novità (T-031); `banco.js`: la regola del banco di prova, cioè quando l'app usa le cose finte del repository e quando gli indirizzi veri della configurazione (11/12/2026); `eventi.js`: formato pubblico degli eventi e unica funzione di controllo (T-020); `quadranti.js`: griglia dei quadranti, regioni, scrittura e lettura dell'archivio (T-021); `archivio.js`: lettura dell'archivio nell'app pubblica, con la copia sul telefono degli eventi delle zone consultate (T-022). Descritti in `docs/formato-eventi.md`; il montaggio li mette in `moduli.js`, caricato prima dell'app.
 - `dati/regioni.json`: confini semplificati delle venti regioni, da Natural Earth (pubblico dominio; `strumenti/genera-regioni.mjs`). Non vanno nell'app: servono a chi scrive l'indice dell'archivio.
 - `dati/strati.js`: strati della mappa e loro icone (`LAYER_ICONS`, `LAYERS`), inseriti al posto del segnaposto `/*@@LAYERS@@*/` di `app1.js`.
 
@@ -94,4 +122,4 @@ L'app scarica il file della sua lingua solo quando si apre Agorà, Progetti o «
 
 Dal blocco 2 (T-007) l'app non chiede più nulla a Google Fonts, unpkg o cdnjs. I caratteri DM Sans e DM Serif Display, MapLibre GL 5.24.0, jsPDF 2.5.1 (e fino al blocco 10 SheetJS 0.18.5, poi sostituita da codice nostro) stanno in `sorgenti/vendor/`, a versione fissa, e il montaggio li copia in `lib/` di ogni uscita con accanto il testo della licenza; jsPDF si carica solo quando serve. `vendor/elenco.js` annota le impronte dei file: il montaggio si ferma se un file non corrisponde. Provenienza e aggiornamento in `vendor/LEGGIMI.md`.
 
-Dal blocco 3 (T-017) la mappa di base non è più quella di CARTO: è la mappa propria, costruita con Protomaps dai dati di OpenStreetMap. Lettore del file unico (PMTiles), stili «tinta carta», icone e glifi di DM Sans per le scritte stanno anch'essi in `vendor/` e viaggiano con l'app; il file della mappa sta all'indirizzo `indirizzi.mappa` della configurazione e, finché è vuoto, l'app aperta dal repository usa la prova di Torino in `mappa/prova/`. Come si rigenerano stili e glifi, e che cosa sta dove: `mappa/LEGGIMI.md`. Il segnaposto `/*@@MAPPA_LIB@@*/` di `app2.js` diventa, al montaggio, l'elenco dei percorsi di stili, icone e glifi ricavato da `vendor/elenco.js`.
+Dal blocco 3 (T-017) la mappa di base non è più quella di CARTO: è la mappa propria, costruita con Protomaps dai dati di OpenStreetMap. Lettore del file unico (PMTiles), stili «tinta carta», icone e glifi di DM Sans per le scritte stanno anch'essi in `vendor/` e viaggiano con l'app; il file della mappa sta all'indirizzo `indirizzi.mappa` della configurazione; sul banco di prova, cioè con l'app aperta dal repository, si usa sempre la prova di Torino in `mappa/prova/` (sezione «Gli indirizzi veri e il banco di prova»). Come si rigenerano stili e glifi, e che cosa sta dove: `mappa/LEGGIMI.md`. Il segnaposto `/*@@MAPPA_LIB@@*/` di `app2.js` diventa, al montaggio, l'elenco dei percorsi di stili, icone e glifi ricavato da `vendor/elenco.js`.

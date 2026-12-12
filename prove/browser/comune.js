@@ -24,12 +24,17 @@ const TIPI = { '.webmanifest': 'application/manifest+json', '.geojson': 'applica
 /* Server statico con la stessa disposizione del repository che githack serve: l'app sta in /dist/<uscita>/, la mappa di
    prova di Torino in /mappa/prova/ (T-017) e l'archivio di prova degli eventi in /prova/archivio/ (T-021), dove l'app li
    cerca. Nient'altro del repository è raggiungibile.
-   Come githack in molti casi, non accetta le richieste a pezzi: l'app deve passare da sé alla cartella di tasselli. */
+   Come githack in molti casi, non accetta le richieste a pezzi: l'app deve passare da sé alla cartella di tasselli.
+   opzioni.base: un altro percorso per l'app, senza /dist/ (per esempio /prove/ramo/pubblica/, dove la porta il fattorino
+   nello spazio delle prove): lì l'app non è sul banco di prova (sorgenti/moduli/banco.js; prove/browser/banco.js). La
+   mappa di prova e l'archivio di prova restano serviti: se l'app li chiedesse, la prova lo vedrebbe. */
 function server(uscita = 'pubblica', opzioni = {}) {
-  const radici = [['/dist/' + uscita + '/', path.join(DIST, uscita)], ['/mappa/prova/', path.join(RADICE, 'mappa', 'prova')],
+  const base = opzioni.base || '/dist/' + uscita + '/';
+  if (!/^\/.*\/$/.test(base)) throw new Error('server di prova: il percorso dell\'app comincia e finisce con la barra');
+  const radici = [[base, path.join(DIST, uscita)], ['/mappa/prova/', path.join(RADICE, 'mappa', 'prova')],
     ['/prova/archivio/', path.join(RADICE, 'prova', 'archivio')]];
   /* come su githack, dallo stesso indirizzo si apre anche l'altra app: serve alle prove dello sportello di prova (T-038) */
-  for (const altra of ['pubblica', 'redazione']) if (altra !== uscita) radici.push(['/dist/' + altra + '/', path.join(DIST, altra)]);
+  if (!opzioni.base) for (const altra of ['pubblica', 'redazione']) if (altra !== uscita) radici.push(['/dist/' + altra + '/', path.join(DIST, altra)]);
   /* opzioni.file: una funzione che dà i file dell'app come {percorso: testo o Buffer}, al posto di quelli di dist/: serve
      alle prove che cambiano versione dell'app o un suo file (service worker, T-029). Le intestazioni sono quelle di un
      server vero: i file si possono tenere, ma vanno ricontrollati. */
@@ -54,7 +59,7 @@ function server(uscita = 'pubblica', opzioni = {}) {
     res.writeHead(200, { 'content-type': TIPI[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
     fs.createReadStream(f).pipe(res);
   });
-  return new Promise(ok => s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/dist/${uscita}/`, chiudi: () => new Promise(r => s.close(r)) })));
+  return new Promise(ok => s.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}${base}`, chiudi: () => new Promise(r => s.close(r)) })));
 }
 
 /* Un browser con un contesto da telefono. memoria: chiavi e valori da mettere nella memoria del telefono

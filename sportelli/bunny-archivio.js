@@ -8,11 +8,14 @@
    segnaposto i moduli comuni (pacchetto, controllo dei file cifrati, logica dello sportello) e il nome del servizio della
    configurazione, con cui cominciano i nomi dei registri (§ 18.4).
 
-   Che cosa gli serve, nelle variabili e nei segreti dello script su Bunny (mai nel codice, mai nel repository):
-     ZONA_RISERVATA, CHIAVE_ZONA_RISERVATA   la zona non pubblica (chiavi ammesse, archivio dei registri, buste del
-                                             registro delle fonti) e la sua password
-     STORAGE_HOST                            l'indirizzo dell'archiviazione nella regione scelta (Unione europea)
-     ORIGINE_REDAZIONE                       l'indirizzo dell'app della redazione, l'unico da cui il browser può scrivere
+   Che cosa gli serve, nelle variabili e nei segreti dello script su Bunny (mai nel codice, mai nel repository). I nomi
+   sono quelli del fattorino: «spazio» è lo spazio di archiviazione (dall'11/12/2026; prima ZONA_… e STORAGE_HOST).
+     SPAZIO_RISERVATO     variabile   il nome dello spazio riservato (chiavi ammesse, archivio dei registri, buste del
+                                      registro delle fonti)
+     CHIAVE_SPAZIO_RISERVATO segreto  la password di quello spazio
+     ORIGINE_REDAZIONE    variabile   l'indirizzo da cui si apre l'app della redazione, l'unico da cui il browser può scrivere
+     SERVER_SPAZIO        variabile   facoltativa: il server dell'archiviazione, solo dell'Unione europea; senza, Francoforte
+   Se una variabile o un segreto manca, lo sportello risponde «configurazione» con i nomi mancanti e non fa altro.
    Le chiavi pubbliche ammesse stanno in riservato/chiavi.json, lo stesso file degli altri due sportelli
    (docs/sportello-pubblicazione.md).
 
@@ -28,12 +31,24 @@ import process from "node:process";
 /*@@MODULI@@*/
 const NOME = /*@@NOME@@*/'';
 
+/* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
+const VERSIONE_SPORTELLO = /*@@VERSIONE@@*/'';
 const amb = k => process.env[k] || '';
-/* Il deposito: l'archiviazione di Bunny, nella sola zona riservata. */
+/* Il server dell'archiviazione: soltanto quelli dell'Unione europea (Francoforte e Stoccolma), gli stessi del fattorino
+   (strumenti/consegna-bunny.mjs). Senza la variabile SERVER_SPAZIO vale Francoforte. La password di uno spazio parte
+   soltanto verso uno di questi due nomi: con un altro nome lo sportello non fa nessuna richiesta. */
+const SERVER_AMMESSI = ['storage.bunnycdn.com', 'se.storage.bunnycdn.com'];
+const server = () => amb('SERVER_SPAZIO') || SERVER_AMMESSI[0];
+/* Che cosa manca, o non va, tra le variabili e i segreti dello script: soltanto i nomi, mai i valori. Finché l'elenco
+   non è vuoto lo sportello rifiuta ogni richiesta con il motivo «configurazione» e non tocca l'archiviazione. */
+const OBBLIGATORIE = ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'];
+const manca = () => OBBLIGATORIE.filter(k => !amb(k)).concat(SERVER_AMMESSI.includes(server()) ? [] : ['SERVER_SPAZIO']);
+/* Il deposito: l'archiviazione di Bunny, nel solo spazio riservato. */
 function deposito() {
   const dove = p => {
-    if (!p.startsWith('riservato/') || p.includes('..')) throw new Error('sportello: percorso fuori dalla zona riservata');
-    return { url: 'https://' + (amb('STORAGE_HOST') || 'storage.bunnycdn.com') + '/' + amb('ZONA_RISERVATA') + '/' + p.slice('riservato/'.length), testa: { AccessKey: amb('CHIAVE_ZONA_RISERVATA') } };
+    if (!p.startsWith('riservato/') || p.includes('..')) throw new Error('sportello: percorso fuori dallo spazio riservato');
+    if (manca().length) throw new Error('sportello: configurazione incompleta');
+    return { url: 'https://' + server() + '/' + amb('SPAZIO_RISERVATO') + '/' + p.slice('riservato/'.length), testa: { AccessKey: amb('CHIAVE_SPAZIO_RISERVATO') } };
   };
   const bene = (r, che) => { if (!r.ok) throw new Error('sportello: il deposito non ha ' + che + ' (' + r.status + ')'); return r; };
   return {
@@ -53,7 +68,12 @@ const sportello = M.archivioSportello.crea({ deposito: deposito(), pacchetto: M.
 async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': amb('ORIGINE_REDAZIONE'), vary: 'origin' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: Object.assign({ 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' }, testa) });
-  if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma' }), { status: 405, headers: testa });
+  /* prima di tutto: se manca una variabile o un segreto lo sportello lo dice, anche a chi apre il suo indirizzo dal browser */
+  const m = manca();
+  if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m }), { status: 500, headers: testa });
+  /* a chi apre l'indirizzo dal browser lo sportello dice quale sportello è e la versione del file montato: così si controlla
+     che su Bunny ci sia il file del repository (sportelli/montati/) */
+  if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma', sportello: 'archivio', versione: VERSIONE_SPORTELLO }), { status: 405, headers: testa });
   const r = await sportello.ricevi(await request.text());
   return new Response(JSON.stringify(r.corpo), { status: r.stato, headers: testa });
 }

@@ -23,6 +23,9 @@
 //     prove/<ramo>/<app>/, mai quelle degli altri rami. Non toglie mai il contrassegno né la radice dello spazio.
 // Carica per ultimi i file a scadenza breve (index.html, sw.js, avvisi.json, emergenza.json), così la pagina nuova
 // non chiede mai un file che non c'è ancora; non ricarica i file già uguali (impronta SHA-256 data da Bunny).
+// Tempo massimo (11/12/2026): ogni richiesta, risposta compresa, ha al più un minuto; una richiesta rimasta senza
+// risposta si interrompe e si ritenta, come un inciampo della rete, fino a tre volte. Senza, una connessione appesa
+// terrebbe fermo il lavoro fino al limite del lavoro stesso (venti minuti), senza dire dove si è fermato.
 // Nessun dato di persone o di eventi: solo il codice dell'app.
 import fs from 'fs';
 import path from 'path';
@@ -34,6 +37,8 @@ import { fileURLToPath } from 'url';
 export const SERVER_AMMESSI = ['storage.bunnycdn.com', 'se.storage.bunnycdn.com'];
 export const CONTRASSEGNI = ['pubblica', 'redazione', 'prove'];
 export const FILE_CONTRASSEGNO = 'spazio.json';
+/* Il tempo massimo di una richiesta all'archiviazione, risposta compresa, in millisecondi. */
+export const TEMPO_MASSIMO = 60000;
 const BREVI = new Set(['index.html', 'sw.js', 'avvisi.json', 'emergenza.json']);
 const PREFISSO_PROVE = /^prove\/[A-Za-z0-9-]{1,100}\/(pubblica|redazione)\/$/;
 const NOME_SPAZIO = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -52,8 +57,9 @@ function elencaLocali(cartella, base = cartella) {
 const indirizzo = (base, p) => base + p.split('/').map(encodeURIComponent).join('/');
 
 /* consegna: il lavoro vero. base = «https://<server>/<spazio>/»; richiesta = fetch (nelle prove: un'archiviazione finta). */
-export async function consegna({ cartella, base, chiave, contrassegno, prefisso = '', richiesta = fetch, scrivi = console.log, attesa = 1000 }) {
+export async function consegna({ cartella, base, chiave, contrassegno, prefisso = '', richiesta = fetch, scrivi = console.log, attesa = 1000, tempo = TEMPO_MASSIMO }) {
   if (!chiave) throw fermo('manca la password dello spazio (segreto di GitHub non impostato)');
+  if (!Number.isFinite(tempo) || tempo <= 0) throw fermo('il tempo massimo di una richiesta deve essere un numero di millisecondi maggiore di zero');
   if (!CONTRASSEGNI.includes(contrassegno)) throw fermo('contrassegno sconosciuto');
   if (!/^https:\/\/[^/]+\/[^/]+\/$/.test(base)) throw fermo('indirizzo dello spazio fuori forma');
   if (contrassegno === 'prove' ? !PREFISSO_PROVE.test(prefisso) : prefisso !== '') throw fermo('il recinto non è quello di questo spazio: le due app stanno alla radice del proprio spazio, le prove in prove/<ramo>/<app>/');
@@ -63,15 +69,27 @@ export async function consegna({ cartella, base, chiave, contrassegno, prefisso 
   if (locali.some(f => f === FILE_CONTRASSEGNO || f.includes('..') || f.startsWith('/'))) throw fermo('nel montaggio c\'è un file con un nome non ammesso');
 
   const testa = { AccessKey: chiave };
-  /* Una richiesta, ritentata se la rete o il server inciampano (mai su un rifiuto: 4xx). */
+  /* Una richiesta, ritentata se la rete o il server inciampano (mai su un rifiuto: 4xx). Ha un tempo massimo, che
+     comprende la lettura della risposta: se scade, la richiesta si interrompe e conta come un inciampo. La risposta
+     torna già letta ({status, text(), json()}), così nessuna lettura resta appesa dopo. */
   async function chiedi(metodo, p, extra = {}) {
     let ultimo;
     for (let giro = 0; giro < 3; giro++) {
+      /* la sveglia è un timer vero (non AbortSignal.timeout, che non tiene sveglio il programma): finché una richiesta
+         è in attesa il programma non può finire in silenzio, e allo scadere la richiesta si interrompe */
+      const interruttore = new AbortController(), orologio = interruttore.signal;
+      const sveglia = setTimeout(() => interruttore.abort(new Error('tempo scaduto')), tempo);
       try {
-        const r = await richiesta(indirizzo(base, p), Object.assign({ method: metodo }, extra, { headers: Object.assign({}, testa, extra.headers) }));
-        if (r.status < 500) return r;
+        const r = await richiesta(indirizzo(base, p), Object.assign({ method: metodo }, extra, { headers: Object.assign({}, testa, extra.headers), signal: orologio }));
+        if (r.status < 500) {
+          const corpo = await r.text();
+          return { status: r.status, text: async () => corpo, json: async () => JSON.parse(corpo) };
+        }
         ultimo = 'risposta ' + r.status;
-      } catch (e) { ultimo = 'rete: ' + (e && e.code || e && e.name || 'errore'); }
+        try { await r.text(); } catch (e) { /* la risposta di un guasto non serve: si legge solo per chiudere la connessione */ }
+      } catch (e) {
+        ultimo = orologio.aborted ? 'nessuna risposta entro ' + (tempo >= 1000 ? Math.round(tempo / 1000) + ' secondi' : tempo + ' millisecondi') : 'rete: ' + (e && e.code || e && e.name || 'errore');
+      } finally { clearTimeout(sveglia); }
       await new Promise(f => setTimeout(f, attesa * (giro + 1)));
     }
     throw fermo(`Bunny non risponde (${metodo} ${p || '/'}: ${ultimo})`);

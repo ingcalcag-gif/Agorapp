@@ -165,7 +165,7 @@ async function prova() {
   /* 9 */
   const { montaSportello } = await import('../strumenti/monta-sportello.mjs');
   const bunny = new Map(); let gestore = null;
-  const AMB = { ZONA_EVENTI: 'eventi-inventati', CHIAVE_ZONA_EVENTI: 'inventata-uno', ZONA_RISERVATA: 'riservata-inventata', CHIAVE_ZONA_RISERVATA: 'inventata-due', STORAGE_HOST: 'archiviazione.example', ORIGINE_REDAZIONE: 'https://redazione.example' };
+  const AMB = { SPAZIO_EVENTI: 'eventi-inventati', CHIAVE_SPAZIO_EVENTI: 'inventata-uno', SPAZIO_RISERVATO: 'riservata-inventata', CHIAVE_SPAZIO_RISERVATO: 'inventata-due', SERVER_SPAZIO: 'se.storage.bunnycdn.com', ORIGINE_REDAZIONE: 'https://redazione.example' };
   const archiviazione = async (u, o = {}) => {
     const p = new URL(u).pathname, m = o.method || 'GET';
     if ((o.headers || {}).AccessKey !== (p.startsWith('/eventi-inventati/') ? 'inventata-uno' : 'inventata-due')) return new Response('', { status: 401 });

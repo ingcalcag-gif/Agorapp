@@ -11,7 +11,7 @@ La mappa di Particity è un file proprio, costruito con Protomaps dai dati di Op
 | Glifi di DM Sans per le scritte | `sorgenti/vendor/caratteri-mappa/dm-sans-v17/`, generati da `strumenti/genera-caratteri.mjs` | Con l'app, in `lib/` |
 | Lettore del file unico (PMTiles) | `sorgenti/vendor/pmtiles-4.5.0/` | Con l'app, in `lib/` |
 | Strato delle correzioni e delle aggiunte | `correzioni.geojson` (T-018) | Con l'app |
-| File della mappa e indice `mappa.json` | Solo la prova di Torino, in `prova/` | All'indirizzo `indirizzi.mappa` della configurazione (Bunny, T-065); finché è vuoto, l'app aperta dal repository (githack, prove automatiche) usa `prova/` |
+| File della mappa e indice `mappa.json` | Solo la prova di Torino, in `prova/` | All'indirizzo `indirizzi.mappa` della configurazione (Bunny, `https://mappa.particity.it`, T-065); sul banco di prova, cioè con l'app aperta dal repository (githack, prove automatiche), si usa sempre `prova/` (`sorgenti/moduli/banco.js`) |
 
 ## L'indice `mappa.json`
 
