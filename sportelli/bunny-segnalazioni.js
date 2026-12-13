@@ -88,12 +88,13 @@ async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': ammesse.includes(origine) ? origine : (ammesse[0] || ''), vary: 'origin' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: Object.assign({ 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' }, testa) });
   /* prima di tutto: se manca una variabile o un segreto lo sportello lo dice, anche a chi apre il suo indirizzo dal browser */
-  const m = manca();
-  if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m }), { status: 500, headers: testa });
+  const m = manca(), n = await nodo();
+  /* anche questa risposta dice il nodo: così, prima ancora di consegnare allo script le password, si controlla dal browser
+     che giri su un nodo dell'Unione europea */
+  if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m, nodo: n, entrata: entrata(request) }), { status: 500, headers: testa });
   /* a chi apre l'indirizzo dal browser lo sportello dice quale sportello è e la versione del file montato: così si controlla
      che su Bunny ci sia il file del repository (sportelli/montati/); dice anche su quale nodo gira e da quale nodo
      è entrata la richiesta, così si controlla che siano nodi dell'Unione europea */
-  const n = await nodo();
   if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma', sportello: 'segnalazioni', versione: VERSIONE_SPORTELLO, nodo: n, entrata: entrata(request) }), { status: 405, headers: testa });
   /* fuori dall'Unione europea, o senza sapere dove gira, lo sportello non lavora e non tocca l'archiviazione */
   if (!n.unione) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'luogo', nodo: n, entrata: entrata(request) }), { status: 503, headers: testa });

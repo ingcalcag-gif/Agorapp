@@ -124,6 +124,7 @@ async function prova() {
         r = await chiedi(metodo, metodo === 'POST' ? '{"porta":"aperta","operazione":"lucchetto"}' : null);
         if (r.stato !== 500 || r.corpo.motivo !== 'configurazione' || JSON.stringify(r.corpo.manca) !== JSON.stringify([k])) err(qui + `senza ${k} (${metodo}) deve rispondere «configurazione» nominando ${k}: ` + r.testo.slice(0, 160));
         senzaSegreti(r, 'senza ' + k);
+        if (!r.corpo.nodo || r.corpo.nodo.unione !== true) err(qui + `senza ${k} (${metodo}) la risposta «configurazione» deve dire anche il nodo: ` + r.testo.slice(0, 200));
       }
       if (richieste.length) err(qui + `senza ${k} non deve fare richieste all'archiviazione (ne ha fatte ${richieste.length})`);
       AMB[k] = tolto;

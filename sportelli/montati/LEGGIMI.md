@@ -57,8 +57,10 @@ Fino al lancio le due app si aprono soltanto dalle copie di prova, quindi `ORIGI
 Se manca una variabile o un segreto, lo sportello non tocca l'archiviazione e risponde, anche a chi apre il suo indirizzo dal browser:
 
 ```
-{"esito":"rifiutato","motivo":"configurazione","manca":["CHIAVE_SPAZIO_RISERVATO"]}
+{"esito":"rifiutato","motivo":"configurazione","manca":["CHIAVE_SPAZIO_RISERVATO"],"nodo":{"sigla":"DE","stato":"DE","unione":true},"entrata":"DE"}
 ```
+
+Anche questa risposta dice il nodo: così, appena incollato il file e prima di consegnare allo script le password, si controlla dal browser che giri su un nodo dell'Unione europea.
 
 Dice soltanto i nomi, mai i valori. `SERVER_SPAZIO` compare tra ciò che manca quando non è uno dei due server dell'Unione europea (`storage.bunnycdn.com`, `se.storage.bunnycdn.com`): la password di uno spazio non parte verso nessun altro nome.
 

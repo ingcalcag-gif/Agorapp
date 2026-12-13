@@ -1,7 +1,7 @@
 /* Particity · sportello delle segnalazioni · script di Bunny «sportello-segnalazioni» (https://sportello-segnalazioni.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
    (sportelli/bunny-segnalazioni.js, sorgenti/moduli/segnalazione.js, sorgenti/moduli/pacchetto.js, sportelli/segnalazioni.js).
-   Si incolla così com'è nello script di Bunny. Versione 50192616e259: è l'impronta di questo file, e lo sportello la
+   Si incolla così com'è nello script di Bunny. Versione 98a9ec2c41cb: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello delle segnalazioni su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-051).
@@ -520,7 +520,7 @@ import process from "node:process";
 
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "50192616e259";
+const VERSIONE_SPORTELLO = "98a9ec2c41cb";
 const amb = k => process.env[k] || '';
 /* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
    dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:
@@ -575,12 +575,13 @@ async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': ammesse.includes(origine) ? origine : (ammesse[0] || ''), vary: 'origin' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: Object.assign({ 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' }, testa) });
   /* prima di tutto: se manca una variabile o un segreto lo sportello lo dice, anche a chi apre il suo indirizzo dal browser */
-  const m = manca();
-  if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m }), { status: 500, headers: testa });
+  const m = manca(), n = await nodo();
+  /* anche questa risposta dice il nodo: così, prima ancora di consegnare allo script le password, si controlla dal browser
+     che giri su un nodo dell'Unione europea */
+  if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m, nodo: n, entrata: entrata(request) }), { status: 500, headers: testa });
   /* a chi apre l'indirizzo dal browser lo sportello dice quale sportello è e la versione del file montato: così si controlla
      che su Bunny ci sia il file del repository (sportelli/montati/); dice anche su quale nodo gira e da quale nodo
      è entrata la richiesta, così si controlla che siano nodi dell'Unione europea */
-  const n = await nodo();
   if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma', sportello: 'segnalazioni', versione: VERSIONE_SPORTELLO, nodo: n, entrata: entrata(request) }), { status: 405, headers: testa });
   /* fuori dall'Unione europea, o senza sapere dove gira, lo sportello non lavora e non tocca l'archiviazione */
   if (!n.unione) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'luogo', nodo: n, entrata: entrata(request) }), { status: 503, headers: testa });
