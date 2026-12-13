@@ -30,6 +30,10 @@ async function prova() {
     dl_calendario: { [ID_EV]: true, [ID_OG]: true } };
   const { browser, ctx } = await apri(pw, MEMORIA, { geolocation: { latitude: 45.0712, longitude: 7.6845 }, permissions: ['geolocation'] });
   await archivio(ctx, PUBBLICI);
+  /* L'orologio della pagina sta fermo a metà giornata (11:00 UTC, cioè mezzogiorno o l'una in Italia). «Stasera» resta
+     così davanti a sé a qualunque ora giri la prova: senza, tra le 23:30 e mezzanotte l'evento era già finito, l'elenco
+     non lo mostrava e la prova si fermava al primo tocco (successo il 13/12/2026 alle 23:42). I timer scorrono come sempre. */
+  await ctx.clock.setFixedTime(new Date(giorno(0) + 'T11:00:00Z'));
   const esterne = [], locali = new Set(), senzaNoref = [];
   ctx.on('request', r => {
     const u = new URL(r.url());
