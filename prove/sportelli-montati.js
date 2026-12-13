@@ -16,7 +16,12 @@
       ciò che manca (mai un valore) e non fa nessuna richiesta all'archiviazione; con un server dell'archiviazione
       fuori dall'Unione europea lo stesso; senza la variabile del server usa Francoforte.
    5. La password di uno spazio parte soltanto verso un server dell'archiviazione dell'Unione, e soltanto verso il
-      proprio spazio. */
+      proprio spazio.
+   6. Lo sportello lavora soltanto su un nodo di Bunny dell'Unione europea (13/12/2026, T-065). Il luogo lo dice Bunny
+      con il modulo «bunny.net:functions», che qui è finto. Su un nodo dell'Unione lo sportello lavora, e a chi apre il
+      suo indirizzo dice il nodo; su un nodo fuori dall'Unione (Stati Uniti, Regno Unito, Svizzera), o quando Bunny non
+      dice il luogo, o quando il modulo non c'è, rifiuta ogni consegna con il motivo «luogo» e non fa nessuna richiesta
+      all'archiviazione; lo Stato dei nodi non è mai quello di chi scrive. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -40,6 +45,14 @@ const FORME = [
   ['password di uno spazio di Bunny', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12,}(?:-[0-9a-f]{4}-[0-9a-f]{4})?\b/i],
   ['valore scritto per una variabile dello script', /\b(?:CHIAVE_SPAZIO_[A-Z]+|SPAZIO_[A-Z]+|ORIGINE_[A-Z]+|SERVER_SPAZIO)\b\s*[:=]\s*["'`][^"'`]+["'`]/],
 ];
+
+/* Il modulo «bunny.net:functions» finto: dice allo script su quale nodo gira. Con null al posto dello Stato è il caso in
+   cui Bunny non dice il luogo; senza modulo (luogo === undefined) è il caso in cui il modulo non esiste. */
+const moduloLuogo = luogo => import('data:text/javascript,' + encodeURIComponent(
+  'export const server = ' + JSON.stringify(luogo ? { id: 1215, zoneCode: luogo.sigla } : { id: null, zoneCode: null }) + ';' +
+  'export const placement = { location: ' + JSON.stringify(luogo ? { country: luogo.stato, latitude: 50.1, longitude: 8.7 } : { country: null, latitude: null, longitude: null }) + ' };'));
+const caricaLuogo = luogo => async quale => { if (quale !== 'bunny.net:functions' || luogo === undefined) throw new Error('modulo sconosciuto: ' + quale); return moduloLuogo(luogo); };
+const FRANCOFORTE = { sigla: 'DE', stato: 'DE' };
 
 async function prova() {
   const e = esito('Sportelli montati per Bunny, pronti da incollare');
@@ -88,7 +101,12 @@ async function prova() {
     let gestore = null;
     const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: AMB }, fetch: archiviazione, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
     mondo.self = mondo;
-    try { vm.runInNewContext(testo.replace(/^import .*$/gm, ''), mondo); } catch (x) { err(qui + 'il file montato non parte: ' + x.message); continue; }
+    /* le righe «import» escono, e la richiesta del modulo del luogo passa da quello finto di questa prova */
+    const CHIEDE_LUOGO = "await import('bunny.net:functions')";
+    if (testo.split(CHIEDE_LUOGO).length !== 2) { err(qui + 'deve chiedere a Bunny dove gira, una volta sola, con ' + CHIEDE_LUOGO); continue; }
+    const sorgente = testo.replace(/^import .*$/gm, '').replace(CHIEDE_LUOGO, "await caricaLuogo('bunny.net:functions')");
+    mondo.caricaLuogo = caricaLuogo(FRANCOFORTE);
+    try { vm.runInNewContext(sorgente, mondo); } catch (x) { err(qui + 'il file montato non parte: ' + x.message); continue; }
     if (typeof gestore !== 'function') { err(qui + 'non consegna a Bunny la funzione che riceve le richieste'); continue; }
     if (richieste.length) err(qui + 'all\'avvio fa richieste all\'archiviazione');
     const chiedi = async (metodo, corpo) => { const x = await gestore(new Request('https://sportello.example/', Object.assign({ method: metodo, headers: { origin: 'https://redazione.example' } }, corpo ? { body: corpo } : {}))); const t = await x.text(); let j = null; try { j = JSON.parse(t); } catch (y) { j = null; } return { stato: x.status, testo: t, corpo: j || {} }; };
@@ -96,6 +114,7 @@ async function prova() {
 
     let r = await chiedi('GET');
     if (r.stato !== 405 || r.corpo.motivo !== 'forma' || r.corpo.sportello !== quale || r.corpo.versione !== v) err(qui + 'a chi apre l\'indirizzo dal browser deve dire sportello e versione (405): ' + r.testo.slice(0, 160));
+    if (JSON.stringify(r.corpo.nodo) !== JSON.stringify({ sigla: 'DE', stato: 'DE', unione: true })) err(qui + 'a chi apre l\'indirizzo dal browser deve dire su quale nodo gira: ' + r.testo.slice(0, 200));
     if (richieste.length) err(qui + 'una richiesta dal browser non deve toccare l\'archiviazione');
     senzaSegreti(r, 'richiesta dal browser');
 
@@ -129,6 +148,29 @@ async function prova() {
         if (quale !== 'pubblicazione' && x.spazio !== VARIABILI.SPAZIO_RISERVATO) err(qui + 'questo sportello deve toccare soltanto lo spazio riservato');
       }
       if (quale === 'segnalazioni' && !richieste.length) err(qui + 'con tutte le variabili la richiesta del lucchetto deve arrivare all\'archiviazione' + (serverScelto ? '' : ' (senza SERVER_SPAZIO: Francoforte)'));
+    }
+
+    /* 6: lo stesso file su altri nodi, ogni volta in un mondo nuovo (lo script chiede il luogo una volta sola) */
+    const consegna = quale === 'segnalazioni' ? '{"porta":"aperta","operazione":"lucchetto"}' : '{"tipo":"pacchetto-redazione"}';
+    const casi = [['Milano', { sigla: 'IT', stato: 'IT' }, true], ['Lubiana, con lo Stato in minuscolo', { sigla: 'LJ', stato: 'si' }, true],
+      ['Ashburn (Stati Uniti)', { sigla: 'ASB', stato: 'US' }, false], ['Londra (Regno Unito)', { sigla: 'UK', stato: 'GB' }, false], ['Zurigo (Svizzera)', { sigla: 'CH', stato: 'CH' }, false],
+      ['un nodo di cui Bunny non dice il luogo', null, false], ['un ambiente senza il modulo del luogo', undefined, false]];
+    for (const [nome, luogo, lavora] of casi) {
+      const viste = []; let g = null;
+      const m2 = { BunnySDK: { net: { http: { serve: f => { g = f; } } } }, process: { env: Object.assign({}, VARIABILI, SEGRETI) }, fetch: async u => { viste.push(String(u)); return new Response('', { status: 404 }); }, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
+      m2.self = m2; m2.caricaLuogo = caricaLuogo(luogo);
+      try { vm.runInNewContext(sorgente, m2); } catch (x) { err(qui + nome + ': il file montato non parte: ' + x.message); continue; }
+      const fai = async (metodo, corpo) => { const x = await g(new Request('https://sportello.example/', Object.assign({ method: metodo, headers: { origin: 'https://redazione.example' } }, corpo ? { body: corpo } : {}))); const t2 = await x.text(); let j = {}; try { j = JSON.parse(t2) || {}; } catch (y) { j = {}; } return { stato: x.status, testo: t2, corpo: j }; };
+      let q = await fai('GET');
+      if (q.stato !== 405 || q.corpo.versione !== v || !q.corpo.nodo || q.corpo.nodo.unione !== lavora) err(qui + nome + ': a chi apre l\'indirizzo dal browser deve dire versione e nodo, con «unione» ' + lavora + ': ' + q.testo.slice(0, 200));
+      if (viste.length) err(qui + nome + ': una richiesta dal browser non deve toccare l\'archiviazione');
+      q = await fai('POST', consegna);
+      if (lavora) { if (q.corpo.motivo === 'luogo') err(qui + nome + ': su un nodo dell\'Unione lo sportello deve lavorare'); }
+      else {
+        if (q.stato !== 503 || q.corpo.motivo !== 'luogo') err(qui + nome + ': fuori dall\'Unione, o senza sapere il luogo, deve rifiutare con il motivo «luogo» (503): ' + q.testo.slice(0, 200));
+        if (viste.length) err(qui + nome + ': fuori dall\'Unione non deve fare richieste all\'archiviazione (ne ha fatte ' + viste.length + ')');
+      }
+      for (const val of Object.values(SEGRETI)) if (q.testo.includes(val)) err(qui + nome + ': la risposta contiene una password');
     }
   }
   e.note.push('versioni: ' + versioni.join('; '));

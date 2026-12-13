@@ -208,7 +208,7 @@ async function prova() {
   };
   const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: AMB }, fetch: archiviazione, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, console, setTimeout };
   mondo.self = mondo;
-  try { vm.runInNewContext(montato.replace(/^import .*$/gm, ''), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
+  try { vm.runInNewContext(require('./comune.js').involucroInFrancoforte(montato), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
   if (typeof gestore !== 'function') err('involucro per Bunny: non consegna a Bunny la funzione che riceve le richieste');
   else {
     const chiedi = async corpo => { const x = await gestore(new Request('https://sportello.example/', { method: 'POST', body: corpo, headers: { origin: 'https://redazione.example' } })); return { stato: x.status, origine: x.headers.get('access-control-allow-origin'), corpo: await x.json() }; };

@@ -318,7 +318,7 @@ async function prova() {
   };
   const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: AMB }, fetch: archiviazione, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, console };
   mondo.self = mondo;
-  try { vm.runInNewContext(montato.replace(/^import .*$/gm, ''), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
+  try { vm.runInNewContext(require('./comune.js').involucroInFrancoforte(montato), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
   if (typeof gestore !== 'function') err('involucro per Bunny: non consegna a Bunny la funzione che riceve le richieste');
   else {
     const adesso = c => P.forma(c, { firma: D1.k.firma, dispositivo: { nome: 'Portatile di prova', impronta: D1.pubbliche.firma.impronta } });

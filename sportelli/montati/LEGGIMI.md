@@ -20,10 +20,23 @@ Qui stanno i tre sportelli in un file ciascuno, come vanno incollati negli scrip
 La prima riga di ogni file dice il nome del servizio, lo sportello e la **versione**: dodici cifre, l'impronta del contenuto. Lo sportello pubblicato la ripete a chi apre il suo indirizzo dal browser, con una risposta di questa forma:
 
 ```
-{"esito":"rifiutato","motivo":"forma","sportello":"pubblicazione","versione":"…"}
+{"esito":"rifiutato","motivo":"forma","sportello":"pubblicazione","versione":"…","nodo":{"sigla":"DE","stato":"DE","unione":true},"entrata":"DE"}
 ```
 
 «rifiutato» e «forma» sono la risposta giusta: dal browser non arriva un pacchetto firmato. Se la versione è quella della prima riga del file, su Bunny c'è il file del repository.
+
+## Dove gira lo sportello
+
+Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato dell'Unione europea (dal 13/12/2026). Il luogo lo dice Bunny allo script, con il modulo `bunny.net:functions`: `nodo.sigla` è la sigla del nodo che fa girare lo script, `nodo.stato` il suo Stato (due lettere), `nodo.unione` dice se è uno Stato dell'Unione. `entrata` è la sigla del nodo che ha ricevuto la richiesta: può essere un altro, perché non tutti i nodi di Bunny fanno girare gli script.
+
+- Con `"unione":true` lo sportello lavora.
+- Con `"unione":false`, cioè fuori dall'Unione oppure quando Bunny non dice il luogo (`"stato":null`), lo sportello rifiuta ogni consegna, non tocca l'archiviazione e risponde:
+
+```
+{"esito":"rifiutato","motivo":"luogo","nodo":{"sigla":"ASB","stato":"US","unione":false},"entrata":"ASB"}
+```
+
+È la cintura. Le bretelle sono il filtro «European Union (EU) only» nella zona di consegna dello script (Pricing & routing), che fa arrivare le richieste soltanto ai nodi dell'Unione: va acceso su ognuna delle tre zone. Le sigle dei nodi che fanno girare gli script sono nella pagina «Edge Scripting Regions» della documentazione di Bunny.
 
 ## Variabili e segreti di ogni script
 
@@ -49,6 +62,8 @@ Se manca una variabile o un segreto, lo sportello non tocca l'archiviazione e ri
 
 Dice soltanto i nomi, mai i valori. `SERVER_SPAZIO` compare tra ciò che manca quando non è uno dei due server dell'Unione europea (`storage.bunnycdn.com`, `se.storage.bunnycdn.com`): la password di uno spazio non parte verso nessun altro nome.
 
-## Da fare con l'allacciamento
+## Verificato e da verificare
 
-I nomi esatti delle funzioni di Bunny (come lo script riceve le richieste e legge variabili e segreti) si verificano sulla documentazione corrente il giorno dell'allacciamento: se cambiano, si cambiano gli involucri `sportelli/bunny-*.js` e si rimonta, e la versione cambia.
+Verificato sulla documentazione di Bunny letta il 13/12/2026: lo script riceve le richieste con `BunnySDK.net.http.serve`, legge variabili e segreti con `process.env`, sa dove gira con `bunny.net:functions`. Limiti di uno script: 10 MB di codice, 500 ms per partire, 30 secondi di calcolo e 128 MB di memoria per richiesta, al più 50 richieste verso l'esterno per ogni richiesta ricevuta e 10 insieme, 128 variabili di 2 KB al più. La documentazione non dà un limite per la dimensione di una richiesta.
+
+Da verificare sul servizio vero: che il filtro «European Union (EU) only» si possa accendere sulla zona di uno script; il tetto delle 50 richieste con una pubblicazione di molti eventi e con la copia di sicurezza; la dimensione massima di una richiesta (archivio dei registri).

@@ -176,7 +176,7 @@ async function prova() {
   };
   const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: AMB }, fetch: archiviazione, Response, Request, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console };
   mondo.self = mondo;
-  try { vm.runInNewContext(montaSportello().replace(/^import .*$/gm, ''), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
+  try { vm.runInNewContext(require('./comune.js').involucroInFrancoforte(montaSportello()), mondo); } catch (x) { err('involucro per Bunny: il file montato non parte: ' + x.message); }
   if (typeof gestore === 'function') {
     bunny.set('/riservata-inventata/chiavi.json', JSON.stringify({ ammesse: [{ dispositivo: 'Portatile di prova', impronta: stK.firma.impronta, pubblica: stK.firma.pubblica }], revocate: [] }));
     const traUnMese = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);   // l'involucro usa l'orologio vero

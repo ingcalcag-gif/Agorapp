@@ -1,7 +1,7 @@
 /* Particity · sportello di pubblicazione degli eventi · script di Bunny «sportello-eventi» (https://sportello-eventi.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
    (sportelli/bunny-pubblicazione.js, sorgenti/moduli/eventi.js, sorgenti/moduli/nascosti.js, sorgenti/moduli/quadranti.js, sorgenti/moduli/pacchetto.js, sportelli/pubblicazione.js).
-   Si incolla così com'è nello script di Bunny. Versione 64a6a246d09c: è l'impronta di questo file, e lo sportello la
+   Si incolla così com'è nello script di Bunny. Versione 4874bb2272d8: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello di pubblicazione su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-038).
@@ -28,8 +28,11 @@
    Lo sportello non legge l'indirizzo di chi scrive e non lo conserva; il limite di richieste per indirizzo è una
    regola della zona di Bunny (T-064, T-071), non di questo programma.
 
-   Da verificare con l'allacciamento (T-065, T-070): i nomi esatti delle funzioni di Bunny, due pacchetti arrivati
-   nello stesso istante su due nodi, il tempo dopo il quale la rete di consegna rilegge indice.json. */
+   Verificato sulla documentazione di Bunny letta il 13/12/2026: lo script riceve le richieste con
+   BunnySDK.net.http.serve, legge variabili e segreti con process.env, sa dove gira con «bunny.net:functions». Da
+   verificare sul servizio vero (T-065, T-070): due pacchetti arrivati nello stesso istante su due nodi; il tempo dopo
+   il quale la rete di consegna rilegge indice.json; il tetto di Bunny di 50 richieste all'archiviazione per ogni
+   richiesta ricevuta, 10 insieme (la documentazione non dà un limite per la dimensione di una richiesta). */
 import * as BunnySDK from "@bunny.net/edgescript-sdk";
 import process from "node:process";
 
@@ -1108,8 +1111,26 @@ const REGIONI = [{"nome":"Abruzzo","punto":[13.8346,42.2341],"poligoni":[[[[13.9
 const VOCABOLARIO = {"strati":{"musica":["jazz","rock","classica","elettronica","hiphop","folk"],"arte":["mostre","installazioni","street-art","letteratura"],"sport":["calcio","running","ciclismo","altri-sport"],"sociale":["assemblee","inclusione","giovani","anziani"],"cibo":["street-food","degustazioni","corsi-cucina"],"teatro":["prosa","danza-classica","danza-contemp","cabaret"],"cinema":["cinema-aperto","documentari","cortometraggi"],"conferenze":["tecnologia","ambiente","politica","scienze"],"laboratori":["artigianato","digitale","creativi"],"manifestazioni":["cortei","presidi","flash-mob"],"mercati":["antiquariato","biologico","artigianato-m"],"benessere":["yoga","meditazione","pilates"],"volontariato":["ambiente-v","sociale-v","animali"]},"temi":["Diritto all'abitare","Spazi autogestiti","Riuso e rigenerazione","Beni comuni","Aree verdi","Orti urbani","Mobilità dolce","Ciclabili","Sostenibilità","Clima","Inclusione","Accoglienza e migrazione","Accessibilità","Parità di genere","Diritti","Antirazzismo","Cultura libera","Educazione popolare","Memoria e territorio","Autoproduzione","Mutualismo","Salute di comunità","Infanzia e famiglie","Convivialità"]};
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "64a6a246d09c";
+const VERSIONE_SPORTELLO = "4874bb2272d8";
 const amb = k => process.env[k] || '';
+/* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
+   dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:
+   server.zoneCode è la sigla del nodo, placement.location.country lo Stato del nodo, due lettere). Se lo Stato non è
+   dell'Unione, o se Bunny non lo dice, lo sportello rifiuta ogni consegna con il motivo «luogo» e non tocca
+   l'archiviazione: la password di uno spazio non parte. È la cintura; le bretelle sono il filtro «European Union (EU)
+   only» sulla zona di consegna dello script, che fa arrivare le richieste soltanto ai nodi dell'Unione. Fuori da Bunny
+   (prove automatiche) il modulo non esiste, e il luogo resta sconosciuto. */
+const STATI_UE = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
+let nodoNoto = null;
+async function nodo() {
+  if (nodoNoto) return nodoNoto;
+  let sigla = null, stato = null;
+  try { const f = await import('bunny.net:functions'); sigla = (f.server && f.server.zoneCode) || null; stato = (f.placement && f.placement.location && f.placement.location.country) || null; } catch (e) { sigla = null; stato = null; }
+  return (nodoNoto = { sigla, stato, unione: typeof stato === 'string' && STATI_UE.includes(stato.toUpperCase()) });
+}
+/* Il nodo che ha ricevuto la richiesta (request.bunny.pop, dall'8/12/2026): può essere diverso da quello che fa girare
+   lo script, perché non tutti i nodi fanno girare gli script. Lo sportello lo dice soltanto, per il controllo dal browser. */
+const entrata = request => { try { return (request.bunny && request.bunny.pop) || null; } catch (e) { return null; } };
 /* Il server dell'archiviazione: soltanto quelli dell'Unione europea (Francoforte e Stoccolma), gli stessi del fattorino
    (strumenti/consegna-bunny.mjs). Senza la variabile SERVER_SPAZIO vale Francoforte. La password di uno spazio parte
    soltanto verso uno di questi due nomi: con un altro nome lo sportello non fa nessuna richiesta. */
@@ -1149,8 +1170,12 @@ async function gestisci(request) {
   const m = manca();
   if (m.length) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'configurazione', manca: m }), { status: 500, headers: testa });
   /* a chi apre l'indirizzo dal browser lo sportello dice quale sportello è e la versione del file montato: così si controlla
-     che su Bunny ci sia il file del repository (sportelli/montati/) */
-  if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma', sportello: 'pubblicazione', versione: VERSIONE_SPORTELLO }), { status: 405, headers: testa });
+     che su Bunny ci sia il file del repository (sportelli/montati/); dice anche su quale nodo gira e da quale nodo
+     è entrata la richiesta, così si controlla che siano nodi dell'Unione europea */
+  const n = await nodo();
+  if (request.method !== 'POST') return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'forma', sportello: 'pubblicazione', versione: VERSIONE_SPORTELLO, nodo: n, entrata: entrata(request) }), { status: 405, headers: testa });
+  /* fuori dall'Unione europea, o senza sapere dove gira, lo sportello non lavora e non tocca l'archiviazione */
+  if (!n.unione) return new Response(JSON.stringify({ esito: 'rifiutato', motivo: 'luogo', nodo: n, entrata: entrata(request) }), { status: 503, headers: testa });
   const r = await sportello.ricevi(await request.text());
   return new Response(JSON.stringify(r.corpo), { status: r.stato, headers: testa });
 }

@@ -83,4 +83,14 @@ function confronta(e, prova, trovati, uscita) {
   for (const s of SCARTI) if (!usati.has(s)) e.errori.push(`${s.chiave} @ ${pre}${s.dove}: lo scarto noto (${s.voce}) non si trova più; se la voce l'ha chiuso, togli la riga da prove/scarti-noti.js`);
 }
 
-module.exports = { RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta };
+/* Un file montato per Bunny (sportelli/montati/), preparato per partire dentro una prova: le righe «import» escono, e al
+   posto del modulo di Bunny che dice allo script dove gira («bunny.net:functions», che fuori da Bunny non esiste) c'è
+   un nodo finto di Francoforte. Senza, lo sportello non saprebbe dove gira e rifiuterebbe ogni consegna con il motivo
+   «luogo» (13/12/2026, T-065). Gli altri luoghi li prova prove/sportelli-montati.js. */
+const CHIEDE_LUOGO = "await import('bunny.net:functions')";
+function involucroInFrancoforte(montato) {
+  if (montato.split(CHIEDE_LUOGO).length !== 2) throw new Error('il file montato deve chiedere a Bunny dove gira, una volta sola');
+  return montato.replace(/^import .*$/gm, '').replace(CHIEDE_LUOGO, "({ server: { id: 1215, zoneCode: 'DE' }, placement: { location: { country: 'DE', latitude: 50.1, longitude: 8.7 } } })");
+}
+
+module.exports = { involucroInFrancoforte, CHIEDE_LUOGO, RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta };
