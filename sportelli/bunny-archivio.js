@@ -27,7 +27,8 @@
    verificare sul servizio vero (T-065): la dimensione massima di una richiesta che Bunny accetta (la documentazione
    non la dice; un file di 10 MB viaggia come circa 14 milioni di caratteri, e lo script ha 128 MB di memoria); due
    richieste nello stesso istante su due nodi (il contatore dei codici FS e NP). */
-import * as BunnySDK from "@bunny.net/edgescript-sdk";
+/* la riga d'importazione è quella dell'esempio di Bunny (pannello, 14/12/2026), con la versione fissata */
+import * as BunnySDK from "npm:@bunny.net/edgescript-sdk@0.13.0";
 import process from "node:process";
 
 /*@@MODULI@@*/
@@ -64,26 +65,12 @@ const server = () => amb('SERVER_SPAZIO') || SERVER_AMMESSI[0];
 const OBBLIGATORIE = ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'];
 const manca = () => OBBLIGATORIE.filter(k => !amb(k)).concat(SERVER_AMMESSI.includes(server()) ? [] : ['SERVER_SPAZIO']);
 /* Il deposito: l'archiviazione di Bunny, nel solo spazio riservato. */
-function deposito() {
-  const dove = p => {
-    if (!p.startsWith('riservato/') || p.includes('..')) throw new Error('sportello: percorso fuori dallo spazio riservato');
-    if (manca().length) throw new Error('sportello: configurazione incompleta');
-    return { url: 'https://' + server() + '/' + amb('SPAZIO_RISERVATO') + '/' + p.slice('riservato/'.length), testa: { AccessKey: amb('CHIAVE_SPAZIO_RISERVATO') } };
-  };
-  const bene = (r, che) => { if (!r.ok) throw new Error('sportello: il deposito non ha ' + che + ' (' + r.status + ')'); return r; };
-  return {
-    async leggi(p) { const d = dove(p), r = await fetch(d.url, { headers: d.testa }); return r.status === 404 ? null : bene(r, 'letto').text(); },
-    async scrivi(p, t) { const d = dove(p); bene(await fetch(d.url, { method: 'PUT', headers: Object.assign({ 'content-type': 'application/json' }, d.testa), body: t }), 'scritto'); },
-    async togli(p) { const d = dove(p), r = await fetch(d.url, { method: 'DELETE', headers: d.testa }); if (r.status !== 404) bene(r, 'tolto'); },
-    async elenca(pre) {
-      const d = dove(pre), r = await fetch(d.url, { headers: Object.assign({ accept: 'application/json' }, d.testa) });
-      if (r.status === 404) return [];
-      return (await bene(r, 'elencato').json()).filter(x => !x.IsDirectory).map(x => pre + x.ObjectName);
-    }
-  };
-}
+/* Il codice che fa le richieste all'archiviazione è lo stesso per i tre sportelli (sportelli/deposito-bunny.js): dice
+   quale spazio ha respinto lo sportello, ritenta i rifiuti passeggeri e conta le richieste. */
+const deposito = globalThis.AGR_MODULI.depositoBunny.crea({ fetch: (u, o) => fetch(u, o), server, pronto: () => !manca().length,
+  spazi: { 'riservato/': { etichetta: 'riservato', nome: () => amb('SPAZIO_RISERVATO'), chiave: () => amb('CHIAVE_SPAZIO_RISERVATO') } } });
 const M = globalThis.AGR_MODULI;
-const sportello = M.archivioSportello.crea({ deposito: deposito(), pacchetto: M.pacchetto, file: M.fileCifrati, nome: NOME });
+const sportello = M.archivioSportello.crea({ deposito, pacchetto: M.pacchetto, file: M.fileCifrati, nome: NOME });
 
 async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': amb('ORIGINE_REDAZIONE'), vary: 'origin' };

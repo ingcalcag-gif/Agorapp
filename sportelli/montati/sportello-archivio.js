@@ -1,7 +1,7 @@
 /* Particity · sportello dell'archivio dei registri · script di Bunny «sportello-archivio» (https://sportello-archivio.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
-   (sportelli/bunny-archivio.js, sorgenti/moduli/pacchetto.js, sorgenti/moduli/file-cifrati.js, sportelli/archivio.js).
-   Si incolla così com'è nello script di Bunny. Versione 80fa186ba838: è l'impronta di questo file, e lo sportello la
+   (sportelli/bunny-archivio.js, sorgenti/moduli/pacchetto.js, sorgenti/moduli/file-cifrati.js, sportelli/archivio.js, sportelli/deposito-bunny.js).
+   Si incolla così com'è nello script di Bunny. Versione d23f62df84ad: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello dell'archivio dei registri su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-053).
@@ -33,7 +33,8 @@
    verificare sul servizio vero (T-065): la dimensione massima di una richiesta che Bunny accetta (la documentazione
    non la dice; un file di 10 MB viaggia come circa 14 milioni di caratteri, e lo script ha 128 MB di memoria); due
    richieste nello stesso istante su due nodi (il contatore dei codici FS e NP). */
-import * as BunnySDK from "@bunny.net/edgescript-sdk";
+/* la riga d'importazione è quella dell'esempio di Bunny (pannello, 14/12/2026), con la versione fissata */
+import * as BunnySDK from "npm:@bunny.net/edgescript-sdk@0.13.0";
 import process from "node:process";
 
 /* Il pacchetto firmato della Redazione (voce T-038 del piano di adeguamento; documento: docs/sportello-pubblicazione.md).
@@ -620,7 +621,11 @@ import process from "node:process";
     function ricevi(testo) {
       const r = coda.then(() => tratta(testo));
       coda = r.catch(() => {});
-      return r.catch(e => risposta(500, e && e.illeggibile ? { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile } : { esito: 'rifiutato', motivo: 'guasto' }));
+      /* un file riservato illeggibile; l'archiviazione che respinge lo sportello (15/12/2026: quale spazio, che cosa si stava
+         facendo, il codice della risposta; mai la password); ogni altro errore è un guasto */
+      return r.catch(e => e && e.illeggibile ? risposta(500, { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile })
+        : e && e.deposito ? risposta(502, { esito: 'rifiutato', motivo: 'deposito', spazio: e.deposito.spazio, che: e.deposito.che, codice: e.deposito.stato })
+        : risposta(500, { esito: 'rifiutato', motivo: 'guasto' }));
     }
     return { ricevi };
   }
@@ -628,10 +633,105 @@ import process from "node:process";
   return { VERSIONE, LIMITI, PRE, REGISTRI, COLLEGATI, PREFISSI, tipoNome, nomiFissi, crea };
 });
 
+/* L'archiviazione di Bunny vista dagli sportelli: il «deposito» dei tre involucri (15/12/2026, giorno 4 della Fase 2:
+   voce T-065 del piano di adeguamento; documenti: sportelli/montati/LEGGIMI.md, docs/sportello-pubblicazione.md).
+
+   Ogni sportello legge e scrive i suoi file nell'archiviazione di Bunny con quattro gesti: leggi, scrivi, togli, elenca.
+   Fino al 15/12/2026 ognuno dei tre involucri (bunny-pubblicazione.js, bunny-segnalazioni.js, bunny-archivio.js) aveva
+   la sua copia di questo codice. Ora è scritto una volta sola, qui, perché con l'allacciamento a Bunny sono emerse tre
+   cose che devono valere per tutti allo stesso modo:
+
+   1. Quando l'archiviazione respinge lo sportello, lo sportello lo deve dire. Prima usciva un «guasto» senza altro, e
+      chi allacciava non poteva sapere se era sbagliata la password di uno spazio, il suo nome, o se l'archiviazione
+      non rispondeva. Ora l'errore dice quale spazio («eventi» o «riservato»), che cosa lo sportello stava facendo e il
+      codice della risposta; lo sportello lo riporta con il motivo «deposito». Mai la password, mai il nome dello spazio.
+   2. Bunny a volte rifiuta un file per un momento («400 Unable to upload file», visto due volte il 15/12/2026 dal
+      fattorino, su file diversi), e ogni servizio in rete ogni tanto risponde con un errore passeggero. Una richiesta
+      respinta così si ritenta, fino a tre volte in tutto, con una breve pausa: scrivere lo stesso file con lo stesso
+      contenuto, toglierlo o leggerlo si può ripetere senza danni. Un rifiuto della password (401, 403) non si ritenta.
+   3. Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta ricevuta da uno script. Il deposito conta
+      quelle che fa davvero, ritentativi compresi (fatte()), così la logica dello sportello sa quante ne ha spese.
+
+   crea({fetch, server, spazi, pronto, attesa}) → {leggi, scrivi, togli, elenca, fatte}
+     fetch: la funzione che fa le richieste; server(): il nome del server dell'archiviazione;
+     spazi: per ogni prefisso dei percorsi («pubblico/», «riservato/») {etichetta, nome(), chiave()}: come lo sportello
+       chiama lo spazio nei messaggi, e il nome e la password dello spazio (letti al momento, dalle variabili e dai
+       segreti dello script);
+     pronto(): falso se manca una variabile o un segreto, e allora nessuna richiesta parte;
+     attesa(ms): la pausa prima di ritentare (nelle prove, finta).
+   La password di uno spazio parte soltanto verso «https://<server>/<nome di quello spazio>/…»: i controlli sul server
+   (soltanto quelli dell'Unione europea) li fa l'involucro, con pronto().
+   Dentro Bunny si trova in globalThis.AGR_MODULI.depositoBunny; in Node (prove) con require(). */
+(function (radice, fabbrica) {
+  const m = fabbrica();
+  if (typeof module === 'object' && module.exports) module.exports = m;
+  else (radice.AGR_MODULI = radice.AGR_MODULI || {}).depositoBunny = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const TENTATIVI = 3;                        // quante volte in tutto si prova una richiesta respinta in modo passeggero
+  const PAUSE_MS = [150, 450];                // le pause prima del secondo e del terzo tentativo
+  const PASSEGGERI = [429, 500, 502, 503, 504];   // risposte che possono cambiare riprovando
+  const dormi = ms => new Promise(r => { if (typeof setTimeout === 'function') setTimeout(r, ms); else r(); });
+
+  /* L'errore del deposito: dice quale spazio, che cosa si stava facendo e il codice della risposta (0 = l'archiviazione
+     non ha risposto). Non contiene mai la password né il nome dello spazio. */
+  function errore(che, spazio, stato) {
+    const e = new Error('sportello: il deposito non ha ' + che + ' nello spazio «' + spazio + '» (' + (stato || 'nessuna risposta') + ')');
+    e.deposito = { spazio, che, stato: stato || 0 };
+    return e;
+  }
+
+  function crea(o) {
+    const spazi = o.spazi || {}, attesa = o.attesa || dormi;
+    let fatte = 0;
+    function dove(p) {
+      const pre = Object.keys(spazi).find(k => String(p).startsWith(k));
+      if (!pre || String(p).includes('..')) throw new Error('sportello: percorso fuori dagli spazi');
+      if (o.pronto && !o.pronto()) throw new Error('sportello: configurazione incompleta');
+      const s = spazi[pre];
+      return { url: 'https://' + o.server() + '/' + s.nome() + '/' + p.slice(pre.length), chiave: s.chiave(), spazio: s.etichetta };
+    }
+    /* Una richiesta all'archiviazione, ritentata se il rifiuto è passeggero. accetta: i codici, oltre a quelli riusciti,
+       che per questo gesto sono una risposta valida (404: il file, o la cartella, non c'è). */
+    async function chiedi(p, che, opzioni, accetta) {
+      const d = dove(p), metodo = (opzioni && opzioni.method) || 'GET';
+      let stato = 0;
+      for (let n = 0; n < TENTATIVI; n++) {
+        if (n) await attesa(PAUSE_MS[n - 1] || PAUSE_MS[PAUSE_MS.length - 1]);
+        fatte++;
+        let r = null;
+        try { r = await o.fetch(d.url, Object.assign({}, opzioni, { headers: Object.assign({}, (opzioni && opzioni.headers) || {}, { AccessKey: d.chiave }) })); }
+        catch (e) { stato = 0; continue; }   // l'archiviazione non ha risposto: si ritenta
+        if (r.ok || (accetta || []).includes(r.status)) return r;
+        stato = r.status;
+        /* 400 a chi scrive: il rifiuto passeggero di Bunny («Unable to upload file») */
+        if (!(PASSEGGERI.includes(stato) || (stato === 400 && metodo === 'PUT'))) break;
+      }
+      throw errore(che, d.spazio, stato);
+    }
+    return {
+      async leggi(p) { const r = await chiedi(p, 'letto', {}, [404]); return r.status === 404 ? null : r.text(); },
+      async scrivi(p, t) { await chiedi(p, 'scritto', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: t }); },
+      async togli(p) { await chiedi(p, 'tolto', { method: 'DELETE' }, [404]); },
+      /* i file di una cartella, senza le sottocartelle: su Bunny l'elenco di una cartella non le comprende */
+      async elenca(pre) {
+        const r = await chiedi(pre, 'elencato', { headers: { accept: 'application/json' } }, [404]);
+        if (r.status === 404) return [];
+        return (await r.json()).filter(x => !x.IsDirectory).map(x => pre + x.ObjectName);
+      },
+      /* quante richieste all'archiviazione sono partite da quando lo script gira, ritentativi compresi */
+      fatte: () => fatte
+    };
+  }
+
+  return { TENTATIVI, PASSEGGERI, errore, crea };
+});
+
 const NOME = "Particity";
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "80fa186ba838";
+const VERSIONE_SPORTELLO = "d23f62df84ad";
 const amb = k => process.env[k] || '';
 /* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
    dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:
@@ -661,26 +761,12 @@ const server = () => amb('SERVER_SPAZIO') || SERVER_AMMESSI[0];
 const OBBLIGATORIE = ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'];
 const manca = () => OBBLIGATORIE.filter(k => !amb(k)).concat(SERVER_AMMESSI.includes(server()) ? [] : ['SERVER_SPAZIO']);
 /* Il deposito: l'archiviazione di Bunny, nel solo spazio riservato. */
-function deposito() {
-  const dove = p => {
-    if (!p.startsWith('riservato/') || p.includes('..')) throw new Error('sportello: percorso fuori dallo spazio riservato');
-    if (manca().length) throw new Error('sportello: configurazione incompleta');
-    return { url: 'https://' + server() + '/' + amb('SPAZIO_RISERVATO') + '/' + p.slice('riservato/'.length), testa: { AccessKey: amb('CHIAVE_SPAZIO_RISERVATO') } };
-  };
-  const bene = (r, che) => { if (!r.ok) throw new Error('sportello: il deposito non ha ' + che + ' (' + r.status + ')'); return r; };
-  return {
-    async leggi(p) { const d = dove(p), r = await fetch(d.url, { headers: d.testa }); return r.status === 404 ? null : bene(r, 'letto').text(); },
-    async scrivi(p, t) { const d = dove(p); bene(await fetch(d.url, { method: 'PUT', headers: Object.assign({ 'content-type': 'application/json' }, d.testa), body: t }), 'scritto'); },
-    async togli(p) { const d = dove(p), r = await fetch(d.url, { method: 'DELETE', headers: d.testa }); if (r.status !== 404) bene(r, 'tolto'); },
-    async elenca(pre) {
-      const d = dove(pre), r = await fetch(d.url, { headers: Object.assign({ accept: 'application/json' }, d.testa) });
-      if (r.status === 404) return [];
-      return (await bene(r, 'elencato').json()).filter(x => !x.IsDirectory).map(x => pre + x.ObjectName);
-    }
-  };
-}
+/* Il codice che fa le richieste all'archiviazione è lo stesso per i tre sportelli (sportelli/deposito-bunny.js): dice
+   quale spazio ha respinto lo sportello, ritenta i rifiuti passeggeri e conta le richieste. */
+const deposito = globalThis.AGR_MODULI.depositoBunny.crea({ fetch: (u, o) => fetch(u, o), server, pronto: () => !manca().length,
+  spazi: { 'riservato/': { etichetta: 'riservato', nome: () => amb('SPAZIO_RISERVATO'), chiave: () => amb('CHIAVE_SPAZIO_RISERVATO') } } });
 const M = globalThis.AGR_MODULI;
-const sportello = M.archivioSportello.crea({ deposito: deposito(), pacchetto: M.pacchetto, file: M.fileCifrati, nome: NOME });
+const sportello = M.archivioSportello.crea({ deposito, pacchetto: M.pacchetto, file: M.fileCifrati, nome: NOME });
 
 async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': amb('ORIGINE_REDAZIONE'), vary: 'origin' };

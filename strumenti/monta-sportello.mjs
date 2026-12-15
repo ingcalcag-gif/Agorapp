@@ -31,11 +31,11 @@ export const CARTELLA_MONTATI = 'sportelli/montati';
 // configurazione è il suo, l'involucro e i sorgenti che entrano nel file.
 export const SPORTELLI = {
   pubblicazione: { file: 'sportello-eventi.js', titolo: 'sportello di pubblicazione degli eventi', indirizzo: 'sportello_pubblicazione', involucro: 'bunny-pubblicazione.js',
-    sorgenti: ['sorgenti/moduli/eventi.js', 'sorgenti/moduli/nascosti.js', 'sorgenti/moduli/quadranti.js', 'sorgenti/moduli/pacchetto.js', 'sportelli/pubblicazione.js'] },
+    sorgenti: ['sorgenti/moduli/eventi.js', 'sorgenti/moduli/nascosti.js', 'sorgenti/moduli/quadranti.js', 'sorgenti/moduli/pacchetto.js', 'sportelli/pubblicazione.js', 'sportelli/deposito-bunny.js'] },
   segnalazioni: { file: 'sportello-segnalazioni.js', titolo: 'sportello delle segnalazioni', indirizzo: 'sportello_segnalazioni', involucro: 'bunny-segnalazioni.js',
-    sorgenti: ['sorgenti/moduli/segnalazione.js', 'sorgenti/moduli/pacchetto.js', 'sportelli/segnalazioni.js'] },
+    sorgenti: ['sorgenti/moduli/segnalazione.js', 'sorgenti/moduli/pacchetto.js', 'sportelli/segnalazioni.js', 'sportelli/deposito-bunny.js'] },
   archivio: { file: 'sportello-archivio.js', titolo: 'sportello dell\'archivio dei registri', indirizzo: 'archivio', involucro: 'bunny-archivio.js',
-    sorgenti: ['sorgenti/moduli/pacchetto.js', 'sorgenti/moduli/file-cifrati.js', 'sportelli/archivio.js'] },
+    sorgenti: ['sorgenti/moduli/pacchetto.js', 'sorgenti/moduli/file-cifrati.js', 'sportelli/archivio.js', 'sportelli/deposito-bunny.js'] },
 };
 
 /* La versione di un file montato: le prime 12 cifre dell'impronta SHA-256 del corpo, calcolata quando il segnaposto

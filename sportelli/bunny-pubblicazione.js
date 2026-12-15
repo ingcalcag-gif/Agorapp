@@ -27,7 +27,8 @@
    verificare sul servizio vero (T-065, T-070): due pacchetti arrivati nello stesso istante su due nodi; il tempo dopo
    il quale la rete di consegna rilegge indice.json; il tetto di Bunny di 50 richieste all'archiviazione per ogni
    richiesta ricevuta, 10 insieme (la documentazione non dà un limite per la dimensione di una richiesta). */
-import * as BunnySDK from "@bunny.net/edgescript-sdk";
+/* la riga d'importazione è quella dell'esempio di Bunny (pannello, 14/12/2026), con la versione fissata */
+import * as BunnySDK from "npm:@bunny.net/edgescript-sdk@0.13.0";
 import process from "node:process";
 
 /*@@MODULI@@*/
@@ -64,28 +65,13 @@ const server = () => amb('SERVER_SPAZIO') || SERVER_AMMESSI[0];
    non è vuoto lo sportello rifiuta ogni richiesta con il motivo «configurazione» e non tocca l'archiviazione. */
 const OBBLIGATORIE = ['SPAZIO_EVENTI', 'CHIAVE_SPAZIO_EVENTI', 'SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE_REDAZIONE'];
 const manca = () => OBBLIGATORIE.filter(k => !amb(k)).concat(SERVER_AMMESSI.includes(server()) ? [] : ['SERVER_SPAZIO']);
-/* Il deposito: l'archiviazione di Bunny, con uno spazio per i file pubblici e uno per quelli riservati. */
-function deposito() {
-  const spazi = { 'pubblico/': ['SPAZIO_EVENTI', 'CHIAVE_SPAZIO_EVENTI'], 'riservato/': ['SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO'] };
-  const dove = p => {
-    const pre = Object.keys(spazi).find(k => p.startsWith(k));
-    if (!pre || p.includes('..')) throw new Error('sportello: percorso fuori dagli spazi');
-    if (manca().length) throw new Error('sportello: configurazione incompleta');
-    return { url: 'https://' + server() + '/' + amb(spazi[pre][0]) + '/' + p.slice(pre.length), testa: { AccessKey: amb(spazi[pre][1]) }, pre };
-  };
-  const bene = (r, che) => { if (!r.ok) throw new Error('sportello: il deposito non ha ' + che + ' (' + r.status + ')'); return r; };
-  return {
-    async leggi(p) { const d = dove(p), r = await fetch(d.url, { headers: d.testa }); return r.status === 404 ? null : bene(r, 'letto').text(); },
-    async scrivi(p, t) { const d = dove(p); bene(await fetch(d.url, { method: 'PUT', headers: Object.assign({ 'content-type': 'application/json' }, d.testa), body: t }), 'scritto'); },
-    async togli(p) { const d = dove(p), r = await fetch(d.url, { method: 'DELETE', headers: d.testa }); if (r.status !== 404) bene(r, 'tolto'); },
-    async elenca(pre) {
-      const d = dove(pre), r = await fetch(d.url, { headers: Object.assign({ accept: 'application/json' }, d.testa) });
-      if (r.status === 404) return [];
-      return (await bene(r, 'elencato').json()).filter(x => !x.IsDirectory).map(x => pre + x.ObjectName);
-    }
-  };
-}
-const sportello = globalThis.AGR_MODULI.sportello.crea({ deposito: deposito(), regioni: REGIONI, vocabolario: VOCABOLARIO });
+/* Il deposito: l'archiviazione di Bunny, con uno spazio per i file pubblici e uno per quelli riservati. Il codice che fa
+   le richieste è lo stesso per i tre sportelli (sportelli/deposito-bunny.js): dice quale spazio ha respinto lo sportello,
+   ritenta i rifiuti passeggeri e conta le richieste. */
+const deposito = globalThis.AGR_MODULI.depositoBunny.crea({ fetch: (u, o) => fetch(u, o), server, pronto: () => !manca().length,
+  spazi: { 'pubblico/': { etichetta: 'eventi', nome: () => amb('SPAZIO_EVENTI'), chiave: () => amb('CHIAVE_SPAZIO_EVENTI') },
+    'riservato/': { etichetta: 'riservato', nome: () => amb('SPAZIO_RISERVATO'), chiave: () => amb('CHIAVE_SPAZIO_RISERVATO') } } });
+const sportello = globalThis.AGR_MODULI.sportello.crea({ deposito, regioni: REGIONI, vocabolario: VOCABOLARIO });
 
 async function gestisci(request) {
   const testa = { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': amb('ORIGINE_REDAZIONE'), vary: 'origin' };

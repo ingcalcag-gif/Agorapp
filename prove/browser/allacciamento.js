@@ -11,11 +11,12 @@
 
    1. Nell'app della redazione si creano le chiavi. Lo sportello non conosce ancora il dispositivo: «Pubblicazione» lo dice,
       e dice dove si rimedia. Se invece lo sportello non riesce a entrare nello spazio riservato (la password consegnata
-      allo script è sbagliata), «Pubblicazione» dice che lo sportello ha avuto un guasto, con il codice della risposta.
+      allo script è sbagliata), «Pubblicazione» dice quale spazio lo ha respinto, con il codice della risposta.
    2. Chiavi → «Prepara chiavi.json» → «Aggiungi questo dispositivo» → «Scarica»: il file scaricato si chiama chiavi.json.
    3. Il file va nello spazio riservato del magazzino, fuori da ogni cartella, come lo mette a mano il Responsabile
       infrastruttura. Da quel momento «Pubblicazione» mostra l'elenco vuoto, senza errori.
-   4. Un evento inventato scritto nella scheda si pubblica: la fonte nuova riceve il codice FS dallo sportello
+   4. Con lo spazio degli eventi che respinge lo sportello, «Pubblica» dice quale spazio, il modulo resta aperto e nello
+      spazio riservato non resta scritto nulla della pubblicazione. Poi l'evento inventato scritto nella scheda si pubblica: la fonte nuova riceve il codice FS dallo sportello
       dell'archivio, l'evento il codice F dallo sportello degli eventi; nel magazzino ci sono l'indice e un quadrante
       nello spazio degli eventi, e l'elenco riservato, la copia datata e la busta del registro nello spazio riservato.
    5. L'app pubblica, aperta dallo stesso indirizzo, mostra l'evento, letto dalla zona degli eventi e non da cose finte.
@@ -90,7 +91,7 @@ async function prova() {
     /* la password dello spazio riservato sbagliata: l'archiviazione respinge lo sportello, e l'app lo dice con il codice della risposta */
     magazzino.rifiuta.add(magazzino.amb.SPAZIO_RISERVATO);
     await tocca(F + '[data-az="pb-aggiorna"]', 'aggiorna l\'elenco');
-    await aspetta(/Lo sportello ha avuto un guasto e non ha finito il lavoro \(risposta 500\)/, 'spazio riservato che respinge lo sportello');
+    await aspetta(/Lo sportello non riesce a entrare nello spazio riservato: l.archiviazione non accetta la password[\s\S]*\(risposta 401\)/, 'spazio riservato che respinge lo sportello');
     magazzino.rifiuta.clear();
     if (/Sportello di prova/i.test(await testo())) err('fuori dal banco non deve esserci lo sportello di prova');
 
@@ -123,6 +124,14 @@ async function prova() {
       try { await giudizioProva(p); } catch (x) { err('scheda di pubblicazione: la fonte nuova non entra nel registro (lo sportello dell\'archivio dà il codice FS): «' + (await testo()).replace(/\s+/g, ' ').slice(0, 300) + '»'); return e; }
       await pausa(300);
       if (await p.locator(F + '[data-az="a-pubblica"]').isDisabled().catch(() => true)) err('scheda compilata: «Pubblica» è rimasto spento: «' + (await p.locator(F + '#g-spia').innerText().catch(() => '')) + '»');
+      /* lo spazio degli eventi respinge lo sportello: la pubblicazione si ferma prima di scrivere, e l'app dice quale spazio */
+      magazzino.rifiuta.add(magazzino.amb.SPAZIO_EVENTI);
+      await tocca(F + '[data-az="a-pubblica"]', 'pubblica, con lo spazio degli eventi che respinge');
+      await aspetta(/Lo sportello non riesce a entrare nello spazio degli eventi[\s\S]*\(risposta 401\)/, 'spazio degli eventi che respinge lo sportello');
+      if (!(await p.locator(F + '#a-titolo').count())) err('dopo il rifiuto dello spazio degli eventi il modulo dell\'evento deve restare aperto');
+      const scritti = [...magazzino.file.keys()].filter(k => /\/stato\.json$|\/storico\/|\/registro\//.test(k));
+      if (scritti.length) err('dopo il rifiuto dello spazio degli eventi nello spazio riservato non deve restare nulla della pubblicazione: ' + scritti.join(', '));
+      magazzino.rifiuta.clear();
       await tocca(F + '[data-az="a-pubblica"]', 'pubblica');
       await aspetta(/Pubblicato alle \d\d[:.]\d\d \(ora dello sportello\)\. Riga F-00001 nel registro delle fonti[\s\S]*Pubblicati · 1/, 'pubblicazione');
     }

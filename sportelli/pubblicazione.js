@@ -169,6 +169,11 @@
       nascosti = nascosti || []; nascostiSospesi = nascostiSospesi || [];
       const { file } = Q.costruisci(eventi, Object.assign({ adesso: t, regioni }, opzEv || {}));
       const quando = iso(t), nome = quando.replace(/[:.]/g, '-') + '-' + p.numero.slice(0, 8);
+      /* Prima di scrivere qualunque cosa si guarda che cosa c'è nello spazio degli eventi (15/12/2026): gli elenchi servono
+         comunque, e così uno spazio degli eventi che respinge lo sportello (password o nome sbagliati) ferma la
+         pubblicazione quando nulla è ancora stato scritto. Prima l'elenco riservato, la copia datata e il codice F erano già
+         scritti quando lo sportello toccava per la prima volta lo spazio degli eventi. */
+      const presenti = await dep.elenca(PUB + 'quadranti/'), nascPresenti = await dep.elenca(NASC);
       await scriviJson(F.stato, { v: VERSIONE, aggiornato: quando, eventi, sospesi, nascosti, nascostiSospesi });
       if (registro) {
         await scriviJson(F.codici, registro.tutti);
@@ -180,7 +185,6 @@
       elenco.push({ nome, quando, dispositivo: p.dispositivo, operazione, riepilogo: conti, eventi: eventi.length, sospesi: sospesi.length, nascosti: nascosti.length, nascostiSospesi: nascostiSospesi.length });
       await scriviJson(F.elenco, elenco);
 
-      const presenti = await dep.elenca(PUB + 'quadranti/');
       for (const [f, testo] of Object.entries(file)) if (f !== 'indice.json' && !presenti.includes(PUB + f)) await dep.scrivi(PUB + f, testo);
       await dep.scrivi(PUB + 'indice.json', file['indice.json']);
       for (const f of presenti) if (!(f.slice(PUB.length) in file)) await dep.togli(f);
@@ -189,7 +193,7 @@
          va aggiornata anche per lui. I file degli eventi sospesi, ritirati o usciti si tolgono subito. */
       const voluti = new Map(nascosti.map(x => [NASC + x.impronta + '.json', JSON.stringify(x.file)])), cambiati = [];
       for (const [f, testo] of voluti) if ((await dep.leggi(f)) !== testo) { await dep.scrivi(f, testo); cambiati.push(f.slice(PUB.length)); }
-      for (const f of await dep.elenca(NASC)) if (!voluti.has(f)) { await dep.togli(f); cambiati.push(f.slice(PUB.length)); }
+      for (const f of nascPresenti) if (!voluti.has(f)) { await dep.togli(f); cambiati.push(f.slice(PUB.length)); }
       if (o.svuota) { try { await o.svuota(['indice.json'].concat(cambiati)); } catch (e) { /* la rete di consegna si aggiorna da sé alla scadenza */ } }
       return Object.assign({ quando, copia: nome, eventi: eventi.length, sospesi: sospesi.length, nascosti: nascosti.length, nascostiSospesi: nascostiSospesi.length, riepilogo }, registro ? { registro: { codici: registro.codici } } : {});
     }
@@ -405,7 +409,11 @@
     function ricevi(testo) {
       const r = coda.then(() => tratta(testo));
       coda = r.catch(() => {});
-      return r.catch(e => risposta(500, e && e.illeggibile ? { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile } : { esito: 'rifiutato', motivo: 'guasto' }));
+      /* un file riservato illeggibile; l'archiviazione che respinge lo sportello (15/12/2026: quale spazio, che cosa si stava
+         facendo, il codice della risposta; mai la password); ogni altro errore è un guasto */
+      return r.catch(e => e && e.illeggibile ? risposta(500, { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile })
+        : e && e.deposito ? risposta(502, { esito: 'rifiutato', motivo: 'deposito', spazio: e.deposito.spazio, che: e.deposito.che, codice: e.deposito.stato })
+        : risposta(500, { esito: 'rifiutato', motivo: 'guasto' }));
     }
 
     /* ---------- Le chiavi autorizzate: non passano dalla porta ---------- */

@@ -173,6 +173,59 @@ async function prova() {
       }
       for (const val of Object.values(SEGRETI)) if (q.testo.includes(val)) err(qui + nome + ': la risposta contiene una password');
     }
+
+    /* 7: che cosa lo script legge di chi scrive, e che cosa lascia nei registri di Bunny. Dall'8/12/2026 ogni richiesta
+       porta l'oggetto request.bunny con Paese, regione, indirizzo IP, impronta TLS e nodo d'ingresso: lo sportello ne
+       legge soltanto il nodo d'ingresso (pop), per dirlo a chi controlla dal browser. E non scrive nulla nei registri
+       dello script: nessun console. */
+    const soloCodice = testo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const letti = [...new Set([...soloCodice.matchAll(/request\.bunny\s*\.\s*([A-Za-z_$][\w$]*)/g)].map(m => m[1]))];
+    if (letti.join() !== 'pop') err(qui + 'di request.bunny lo script deve leggere soltanto il nodo d\'ingresso (pop): legge ' + (letti.join(', ') || 'nulla'));
+    if (/request\.bunny\s*\[|\{[^}]*\}\s*=\s*request\.bunny|clientIp|remoteAddr|x-forwarded-for|x-real-ip|\bja4\b/i.test(soloCodice)) err(qui + 'lo script non deve leggere l\'indirizzo né l\'impronta di chi scrive');
+    if (/\bconsole\s*\./.test(soloCodice)) err(qui + 'lo script non deve scrivere nei registri (console)');
+    if (!testo.includes('import * as BunnySDK from "npm:@bunny.net/edgescript-sdk@0.13.0";')) err(qui + 'la riga d\'importazione deve essere quella dell\'esempio di Bunny, con la versione fissata');
+  }
+
+  /* 8: l'archiviazione che respinge lo sportello (15/12/2026). Con un magazzino finto al posto di Bunny: lo spazio riservato
+     che risponde 401 (password sbagliata tra i segreti dello script) fa dire a tutti e tre gli sportelli «deposito», con lo
+     spazio e il codice, senza ritentare e senza password nella risposta. Lo spazio degli eventi che risponde 401 ferma la
+     prima pubblicazione quando nulla è ancora stato scritto: nello spazio riservato restano soltanto il file delle chiavi
+     e i numeri dei pacchetti ricevuti, e la pubblicazione seguente dà all'evento il codice F-00001. */
+  {
+    const { magazzinoFinto, sportelloMontato } = require('./comune.js');
+    const C = require('../sorgenti/moduli/chiavi.js'), P = require('../sorgenti/moduli/pacchetto.js'), EL = require('../sorgenti/moduli/elenco-chiavi.js');
+    const dk = new Map(), k = C.crea({ deposito: { leggi: async x => dk.get(x), scrivi: async (x, v) => { dk.set(x, v); }, togli: async x => { dk.delete(x); } } });
+    await k.genera('cavallo batteria graffetta corretta', 'cavallo batteria graffetta corretta', 'Portatile di prova');
+    const st = await k.stato(), forma = c => P.forma(c, { firma: k.firma, dispositivo: { nome: 'Portatile di prova', impronta: st.firma.impronta } });
+    const magazzino = magazzinoFinto(), RIS = '/' + magazzino.amb.SPAZIO_RISERVATO + '/', EVE = '/' + magazzino.amb.SPAZIO_EVENTI + '/';
+    magazzino.file.set(RIS + 'chiavi.json', EL.testo((await EL.ammetti(null, await k.pubbliche())).elenco));
+    const sp = { pubblicazione: await sportelloMontato('pubblicazione', magazzino), segnalazioni: await sportelloMontato('segnalazioni', magazzino), archivio: await sportelloMontato('archivio', magazzino) };
+    const chiedi = async (quale, corpo) => { const x = await sp[quale].chiedi(new Request('https://sportello.example/', { method: 'POST', body: typeof corpo === 'string' ? corpo : JSON.stringify(corpo) })); const t = await x.risposta.text(); return { stato: x.risposta.status, corpo: JSON.parse(t), testo: t, richieste: x.richieste }; };
+    const segreti = [magazzino.amb.CHIAVE_SPAZIO_EVENTI, magazzino.amb.CHIAVE_SPAZIO_RISERVATO, magazzino.amb.SPAZIO_EVENTI, magazzino.amb.SPAZIO_RISERVATO];
+    const tra = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+    const evento = { id: 'depositoaaaaaaaa-provaaaa', titolo: 'Evento inventato del deposito', strato: 'musica', inizio: tra + 'T21:00', fine: tra + 'T23:00', luogo: 'Sala inventata', indirizzo: 'Via Inventata 1, Torino',
+      collocazione: 'indirizzo', lat: 45.0703, lng: 7.6869, descrizione: 'Evento inventato per la prova.', fonte: { testo: 'Fonte inventata' }, modificato: new Date().toISOString().slice(0, 19) + 'Z' };
+    const busta = { tipo: 'registro-fonti-redazione', v: 1, iv: 'A'.repeat(16), dati: 'AAAA' };
+
+    magazzino.rifiuta.add(magazzino.amb.SPAZIO_RISERVATO);
+    for (const [quale, corpo] of [['pubblicazione', await forma({ operazione: 'stato' })], ['archivio', await forma({ operazione: 'elenca' })], ['segnalazioni', { porta: 'aperta', operazione: 'lucchetto' }]]) {
+      const r = await chiedi(quale, corpo);
+      if (r.stato !== 502 || r.corpo.esito !== 'rifiutato' || r.corpo.motivo !== 'deposito' || r.corpo.spazio !== 'riservato' || r.corpo.codice !== 401 || r.corpo.che !== 'letto') err(`sportello «${quale}», spazio riservato che respinge (401): atteso il rifiuto «deposito» con lo spazio e il codice: ` + r.testo.slice(0, 200));
+      if (r.richieste !== 1) err(`sportello «${quale}», spazio riservato che respinge: una password respinta non si ritenta (richieste: ${r.richieste})`);
+      if (segreti.some(x => r.testo.includes(x))) err(`sportello «${quale}»: la risposta «deposito» contiene una password o il nome di uno spazio`);
+    }
+    magazzino.rifiuta.clear(); magazzino.rifiuta.add(magazzino.amb.SPAZIO_EVENTI);
+    let r = await chiedi('pubblicazione', await forma({ operazione: 'stato' }));
+    if (r.stato !== 200) err('con il solo spazio degli eventi che respinge, la lettura dello stato (spazio riservato) deve riuscire: ' + r.testo.slice(0, 160));
+    r = await chiedi('pubblicazione', await forma({ operazione: 'scrivi', pubblica: [evento], registro: busta }));
+    if (r.stato !== 502 || r.corpo.motivo !== 'deposito' || r.corpo.spazio !== 'eventi' || r.corpo.codice !== 401 || r.corpo.che !== 'elencato') err('spazio degli eventi che respinge (401) alla prima pubblicazione: atteso «deposito» con lo spazio «eventi»: ' + r.testo.slice(0, 200));
+    const rimasti = [...magazzino.file.keys()].sort().join(' ');
+    if (rimasti !== RIS + 'chiavi.json ' + RIS + 'visti.json') err('spazio degli eventi che respinge: la pubblicazione si deve fermare prima di scrivere (restano solo chiavi e numeri dei pacchetti): ' + rimasti);
+    magazzino.rifiuta.clear();
+    r = await chiedi('pubblicazione', await forma({ operazione: 'scrivi', pubblica: [evento], registro: busta }));
+    if (r.stato !== 200 || !r.corpo.registro || r.corpo.registro.codici[evento.id] !== 'F-00001') err('dopo il rifiuto dello spazio degli eventi, la pubblicazione seguente deve riuscire e dare il codice F-00001: ' + r.testo.slice(0, 240));
+    if (!magazzino.file.has(EVE + 'indice.json')) err('la pubblicazione riuscita non ha scritto l\'indice nello spazio degli eventi');
+    e.note.push('archiviazione che respinge: «deposito» con spazio e codice dai tre sportelli, senza ritentativi; con lo spazio degli eventi respinto nulla resta scritto, e la pubblicazione seguente ha il codice F-00001 (' + r.richieste + ' richieste al magazzino)');
   }
   e.note.push('versioni: ' + versioni.join('; '));
   return e;

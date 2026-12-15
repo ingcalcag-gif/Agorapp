@@ -181,7 +181,11 @@
     function ricevi(testo) {
       const r = coda.then(() => tratta(testo));
       coda = r.catch(() => {});
-      return r.catch(e => risposta(500, e && e.illeggibile ? { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile } : { esito: 'rifiutato', motivo: 'guasto' }));
+      /* un file riservato illeggibile; l'archiviazione che respinge lo sportello (15/12/2026: quale spazio, che cosa si stava
+         facendo, il codice della risposta; mai la password); ogni altro errore è un guasto */
+      return r.catch(e => e && e.illeggibile ? risposta(500, { esito: 'rifiutato', motivo: 'illeggibile', file: e.illeggibile })
+        : e && e.deposito ? risposta(502, { esito: 'rifiutato', motivo: 'deposito', spazio: e.deposito.spazio, che: e.deposito.che, codice: e.deposito.stato })
+        : risposta(500, { esito: 'rifiutato', motivo: 'guasto' }));
     }
     return { ricevi, lucchetto };
   }

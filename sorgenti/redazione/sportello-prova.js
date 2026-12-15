@@ -77,13 +77,20 @@ const SPORTELLO = (() => {
      frase diceva soltanto «vanno consegnate le sue chiavi pubbliche», e in Archivio e Segnalazioni rimandava allo
      sportello di prova, che fuori dal banco non c'è);
    - «luogo» e «configurazione»: lo sportello non lavora, e dice perché (sportelli/montati/LEGGIMI.md);
-   - «guasto»: lo sportello non ha finito, di solito perché l'archiviazione lo ha respinto; il numero è il codice della
-     risposta, che serve a chi deve capire che cosa è successo. Prima la frase era «Non è riuscito: riprova». */
+   - «deposito»: l'archiviazione ha respinto lo sportello; la risposta dice in quale spazio e con quale codice
+     (sportelli/deposito-bunny.js). Con 401 o 403 è la password dello spazio, o il suo nome, consegnati allo script;
+   - «guasto»: lo sportello non ha finito, e non sa dire perché; il numero è il codice della risposta, che serve a chi
+     deve capire che cosa è successo. Prima la frase era «Non è riuscito: riprova». */
 function rifiutoSportello(e){
   const m = e && e.motivo, c = (e && e.corpo) || {};
   if(m==='sconosciuto' && !SPORTELLO.diProva()) return tr('Lo sportello non conosce questo dispositivo: va aggiunto al file «chiavi.json» dello spazio riservato (Strumenti della redazione → Chiavi → «Prepara chiavi.json»).');
   if(m==='luogo') return tr('Lo sportello non lavora perché sta girando fuori dall’Unione europea, o non sa dove gira. Non ha toccato l’archivio.');
   if(m==='configurazione') return tr('Lo sportello non lavora: gli manca una variabile o un segreto ({l}).',{l:(Array.isArray(c.manca) ? c.manca : []).map(x => String(x).slice(0, 40)).join(', ')});
-  if(m==='guasto') return tr('Lo sportello ha avuto un guasto e non ha finito il lavoro (risposta {n}): di solito non riesce a leggere o a scrivere nell’archiviazione. Non riprovare subito: guarda che cosa risulta fatto e, se si ripete, avvisa il Responsabile infrastruttura.',{n:(e && e.stato) || '—'});
+  if(m==='deposito'){
+    const spazio = c.spazio==='eventi' ? tr('degli eventi') : tr('riservato'), n = Number(c.codice) || 0;
+    return n===401 || n===403 ? tr('Lo sportello non riesce a entrare nello spazio {s}: l’archiviazione non accetta la password di quello spazio, o il suo nome, consegnati allo sportello (risposta {n}). Non riprovare: avvisa il Responsabile infrastruttura.',{s:spazio, n})
+      : tr('Lo sportello non è riuscito a lavorare nello spazio {s}: {p}, anche riprovando. Aspetta qualche minuto e riprova; se si ripete, avvisa il Responsabile infrastruttura.',{s:spazio, p:n ? tr('l’archiviazione ha risposto {n}',{n}) : tr('l’archiviazione non ha risposto')});
+  }
+  if(m==='guasto') return tr('Lo sportello ha avuto un guasto e non ha finito il lavoro (risposta {n}). Non riprovare subito: guarda che cosa risulta fatto e, se si ripete, avvisa il Responsabile infrastruttura.',{n:(e && e.stato) || '—'});
   return '';
 }
