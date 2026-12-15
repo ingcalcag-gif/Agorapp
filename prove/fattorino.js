@@ -214,6 +214,13 @@ async function prova() {
     const aMeta = async (u, o) => { tentativi++; return { status: 200, text: () => appesa(o), json: () => appesa(o) }; };
     await fermato('una risposta che non finisce', { cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: aMeta, tempo: 40 }, /nessuna risposta entro 40 millisecondi/);
     if (tentativi !== 3) err('consegna: una risposta che non finisce si ritenta fino a tre volte (tentativi: ' + tentativi + ')');
+    /* un file rifiutato da Bunny con un motivo (15/12/2026): il messaggio ripete il motivo, senza la password anche se
+       Bunny la ripetesse, e senza caratteri di controllo */
+    const rifiutaFile = async (u, o) => (o.method === 'PUT' && !String(u).endsWith('/spazio.json'))
+      ? { status: 400, text: async () => JSON.stringify({ HttpCode: 400, Message: 'Motivo inventato\ncon la chiave ' + CHIAVE }) }
+      : A.richiesta(u, o);
+    const cMotivo = scriviCartella('motivo', Object.assign({}, APP2, { 'nuovo-rifiutato.js': 'r' }));
+    await fermato('un file rifiutato con un motivo', { cartella: cMotivo, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: rifiutaFile }, /non si carica \(risposta 400: Motivo inventato con la chiave \*\*\*\)/);
     /* un inciampo solo: la prima richiesta resta appesa, poi Bunny risponde, e la consegna riesce */
     let prima = true;
     const inciampa = (u, o) => { if (prima) { prima = false; return appesa(o); } return A.richiesta(u, o); };

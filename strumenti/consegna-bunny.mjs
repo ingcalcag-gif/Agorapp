@@ -83,7 +83,7 @@ export async function consegna({ cartella, base, chiave, contrassegno, prefisso 
         const r = await richiesta(indirizzo(base, p), Object.assign({ method: metodo }, extra, { headers: Object.assign({}, testa, extra.headers), signal: orologio }));
         if (r.status < 500) {
           const corpo = await r.text();
-          return { status: r.status, text: async () => corpo, json: async () => JSON.parse(corpo) };
+          return { status: r.status, corpo, text: async () => corpo, json: async () => JSON.parse(corpo) };
         }
         ultimo = 'risposta ' + r.status;
         try { await r.text(); } catch (e) { /* la risposta di un guasto non serve: si legge solo per chiudere la connessione */ }
@@ -94,7 +94,17 @@ export async function consegna({ cartella, base, chiave, contrassegno, prefisso 
     }
     throw fermo(`Bunny non risponde (${metodo} ${p || '/'}: ${ultimo})`);
   }
-  const rifiuto = r => r.status === 401 || r.status === 403 ? 'password rifiutata: non è quella di questo spazio, o il nome dello spazio o il server sono sbagliati' : 'risposta ' + r.status;
+  /* Il motivo che Bunny scrive nella risposta (per esempio {"HttpCode":400,"Message":"…"}), corto e ripulito: senza
+     la password, se mai Bunny la ripetesse, e senza caratteri di controllo. Senza, «risposta 400» non dice che cosa
+     correggere (prima consegna del 15/12/2026). */
+  const motivo = r => {
+    let m = typeof r.corpo === 'string' ? r.corpo : '';
+    try { const j = JSON.parse(m); if (j && typeof j.Message === 'string') m = j.Message; } catch (e) { /* non è JSON: si tiene il testo */ }
+    if (chiave) m = m.split(chiave).join('***');
+    m = m.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+    return m ? ': ' + m : '';
+  };
+  const rifiuto = r => r.status === 401 || r.status === 403 ? 'password rifiutata: non è quella di questo spazio, o il nome dello spazio o il server sono sbagliati' : 'risposta ' + r.status + motivo(r);
 
   /* L'elenco di una cartella dello spazio: file e sottocartelle, tutte. 404 = la cartella non c'è ancora. */
   async function elenca(dir, file = new Map(), cartelle = []) {
