@@ -49,7 +49,7 @@ Sono 50, tutti in `sorgenti/parti/`. La prova `prove/testi.js` li conta: se il n
 | `app3.js` | 3 | Il foglio in basso: tutte le viste (strati, elenco, scheda, calendario, anteprima del PDF, moduli) passano da qui |
 | `app4.js` | 9 | Risultati e suggerimenti della ricerca degli indirizzi; riquadro del punto; mirino di «Scegli sulla mappa» |
 | `app5.js` | 8 | Testi pubblicati (dai modelli della pagina, T-055); nome della città; guida; avvisi in alto; avviso delle novità (testo del file degli avvisi, con `esc()`, e lingua) |
-| `app6.js` | 7 | Aggiornamenti del modulo Off-Grid mentre si scrive (suggerimenti, riquadro del punto); pagina di stampa delle carte di Agorà e Progetti |
+| `app6.js` | 8 | Aggiornamenti del modulo Off-Grid mentre si scrive (suggerimenti, riquadro del punto); pagina di stampa delle carte di Agorà e Progetti; dal 15/12/2026 il disegno dell'occhio dei campi segreti (`mostraOcchio`: due disegni fissi scritti nel codice, nessun testo esterno) |
 | `app7.js` | 2 | Pagina dei Temi e foglio delle lenti |
 | `redazione/misure.js` | 2 | Solo nell'app della redazione: schede delle Misure e loro fumetto |
 | `redazione/pubblicazione.js` | 2 | Solo nell'app della redazione: aggiornamenti del modulo dell'evento mentre si scrive (ricerca dell'indirizzo, riquadro del punto). Le schermate di «Pubblicazione» mostrano titoli, luoghi, fonti, nomi dei dispositivi e risposte dello sportello: tutti con `esc()` (T-038) |

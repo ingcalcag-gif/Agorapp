@@ -312,6 +312,53 @@ function avviaCopia(){
   }).catch(() => {});
 }
 
+/* ======================= L'occhio dei campi segreti =======================
+   Regola di Lorenzo del 15/12/2026, che vale sempre: accanto a ogni campo in cui ciò che si scrive compare ad asterischi
+   (input type="password": la frase della Redazione, quella delle copie, quelle dei file cifrati…) c'è un tasto con
+   l'occhio che mostra e nasconde ciò che si è scritto. Senza vederlo si sbaglia senza accorgersene.
+   Non va ricordato campo per campo: lo aggiunge da sé questo osservatore a ogni campo così, anche a quelli che verranno.
+   Il campo resta selezionato e la tastiera aperta quando si tocca l'occhio. Lo stato (visibile o no) resta finché il
+   foglio è aperto, anche se il foglio si ridisegna (OCCHI_APERTI, per id del campo); alla chiusura del foglio tutto
+   torna ad asterischi (chiudi, app3.js). Il campo visibile non porta suggerimenti né correzioni della tastiera. */
+const OCCHI_APERTI = new Set();
+const ICO_OCCHIO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>';
+const ICO_OCCHIO_CHIUSO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function mostraOcchio(inp, b, aperto){
+  inp.type = aperto ? 'text' : 'password';
+  b.setAttribute('aria-pressed', String(aperto));
+  b.setAttribute('aria-label', aperto ? tr('Nascondi ciò che hai scritto') : tr('Mostra ciò che hai scritto'));
+  b.innerHTML = aperto ? ICO_OCCHIO_CHIUSO : ICO_OCCHIO;
+}
+function vestiOcchio(inp){
+  if(inp.dataset.occhio) return;
+  inp.dataset.occhio = '1';
+  for(const [k, v] of [['autocomplete','off'], ['autocapitalize','off'], ['autocorrect','off'], ['spellcheck','false']]) if(!inp.hasAttribute(k)) inp.setAttribute(k, v);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'occhio';
+  if(inp.id) b.setAttribute('aria-controls', inp.id);
+  /* il tasto sta subito dopo il campo; se il campo non è dentro un riquadro «campo», ne riceve uno tutto suo */
+  if(!inp.parentElement.classList.contains('campo')){ const r = document.createElement('span'); r.className = 'campo-occhio'; inp.replaceWith(r); r.appendChild(inp); }
+  inp.insertAdjacentElement('afterend', b);
+  mostraOcchio(inp, b, !!inp.id && OCCHI_APERTI.has(inp.id));
+}
+const CAMPO_SEGRETO = 'input[type="password"]:not([data-occhio])';
+new MutationObserver(ms => { for(const m of ms) for(const n of m.addedNodes) if(n.nodeType===1){
+  if(n.matches(CAMPO_SEGRETO)) vestiOcchio(n); else n.querySelectorAll(CAMPO_SEGRETO).forEach(vestiOcchio); } })
+  .observe(document.documentElement, {childList:true, subtree:true});
+document.querySelectorAll(CAMPO_SEGRETO).forEach(vestiOcchio);
+/* toccando l'occhio il campo non perde la selezione (e la tastiera resta aperta) */
+document.addEventListener('pointerdown', ev => { if(ev.target.closest && ev.target.closest('button.occhio')) ev.preventDefault(); }, true);
+document.addEventListener('mousedown', ev => { if(ev.target.closest && ev.target.closest('button.occhio')) ev.preventDefault(); }, true);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('button.occhio'); if(!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const inp = b.previousElementSibling; if(!inp || inp.tagName!=='INPUT') return;
+  const aperto = inp.type==='password';
+  if(inp.id){ if(aperto) OCCHI_APERTI.add(inp.id); else OCCHI_APERTI.delete(inp.id); }
+  mostraOcchio(inp, b, aperto);
+  try{ inp.focus({preventScroll:true}); const n = inp.value.length; inp.setSelectionRange(n, n); }catch(e){}
+}, true);
+
 /* ======================= Avvio ======================= */
 (function avvio(){
   /* Tema: quello scelto in Impostazioni; finché la persona non sceglie, quello del telefono, anche se cambia mentre l'app è

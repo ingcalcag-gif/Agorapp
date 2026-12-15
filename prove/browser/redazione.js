@@ -79,6 +79,27 @@ async function prova() {
     /* 2 */
     if (await strumenti() && await tocca(F + '[data-az="chiavi"]', 'chiavi')) {
       await pausa(400);
+      /* l'occhio dei campi segreti (regola di Lorenzo del 15/12/2026): ogni campo ad asterischi ne ha uno; mostra e
+         nasconde ciò che si è scritto, e lo stato resta anche se il foglio si ridisegna */
+      {
+        const senza = await p.evaluate(() => [...document.querySelectorAll('input[type="password"]')].filter(i => !(i.nextElementSibling && i.nextElementSibling.matches('button.occhio'))).map(i => i.id));
+        if (senza.length || !(await p.locator('input[type="password"]').count())) err('chiavi: ogni campo ad asterischi deve avere l\'occhio accanto (senza: ' + senza.join(', ') + ')');
+        const occhio = p.locator('#ch-frase + button.occhio');
+        if (await occhio.count()) {
+          const stato = () => p.evaluate(() => { const i = document.getElementById('ch-frase'), b = i && i.nextElementSibling; return i && b ? i.type + ' ' + b.getAttribute('aria-pressed') + ' ' + b.getAttribute('aria-label') : ''; });
+          if (await stato() !== 'password false Mostra ciò che hai scritto') err('occhio: all\'inizio la frase è ad asterischi e il tasto dice «Mostra ciò che hai scritto» (' + await stato() + ')');
+          await p.click('#ch-frase'); await occhio.click(); await pausa(200);
+          if (await stato() !== 'text true Nascondi ciò che hai scritto') err('occhio: toccandolo la frase si vede e il tasto dice «Nascondi ciò che hai scritto» (' + await stato() + ')');
+          if (!(await p.evaluate(() => document.activeElement && document.activeElement.id === 'ch-frase'))) err('occhio: toccandolo il campo deve restare selezionato');
+          await p.keyboard.type('abc'); await pausa(100);
+          if ((await p.inputValue('#ch-frase')) !== 'abc') err('occhio: con la frase visibile si deve poter continuare a scrivere');
+          if ((await p.locator('#ch-ripeti').getAttribute('type')) !== 'password') err('occhio: l\'occhio di un campo non deve scoprire gli altri');
+          await tocca(F + '[data-az="chiavi-crea"]', 'chiavi, frase incompleta'); await pausa(500);   // il foglio si ridisegna con l'errore
+          if ((await p.locator('#ch-frase').getAttribute('type')) !== 'text' || !(await p.locator('#ch-frase + button.occhio').count())) err('occhio: ridisegnando il foglio la frase deve restare visibile, con il suo occhio');
+          await p.locator('#ch-frase + button.occhio').click(); await pausa(200);
+          if (await stato() !== 'password false Mostra ciò che hai scritto') err('occhio: toccandolo di nuovo la frase torna ad asterischi (' + await stato() + ')');
+        } else err('chiavi: manca l\'occhio accanto alla frase');
+      }
       await p.fill('#ch-nome', 'Portatile di prova'); await p.fill('#ch-frase', 'corta'); await p.fill('#ch-ripeti', 'corta');
       await tocca(F + '[data-az="chiavi-crea"]', 'chiavi, frase corta'); await pausa(600);
       if (!/almeno 20 caratteri/.test(await p.locator(F + '.err').first().innerText().catch(() => ''))) err('chiavi: una frase corta deve essere rifiutata con il motivo');
