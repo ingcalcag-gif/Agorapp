@@ -35,6 +35,9 @@ function server(uscita = 'pubblica', opzioni = {}) {
     ['/prova/archivio/', path.join(RADICE, 'prova', 'archivio')]];
   /* come su githack, dallo stesso indirizzo si apre anche l'altra app: serve alle prove dello sportello di prova (T-038) */
   if (!opzioni.base) for (const altra of ['pubblica', 'redazione']) if (altra !== uscita) radici.push(['/dist/' + altra + '/', path.join(DIST, altra)]);
+  /* la cassetta del banco (dist/banco/, 15/12/2026): sta nel repository accanto alle due app, e githack la serve come ogni
+     altro file. Si offre anche fuori dal banco: se un'app la chiedesse lì, la prova lo vedrebbe (prove/browser/banco.js) */
+  radici.push(['/dist/banco/', path.join(DIST, 'banco')]);
   /* opzioni.insieme: fuori dal banco, anche l'altra app accanto alla prima, sotto lo stesso indirizzo, come le porta il
      fattorino nello spazio delle prove (/prove/<ramo>/pubblica/ e /prove/<ramo>/redazione/): serve alla prova
      dell'allacciamento (15/12/2026) */

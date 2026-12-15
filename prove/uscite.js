@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { RADICE, leggiUscita, esito, eseguiDaSola } = require('./comune.js');
-const { configurazione, uscita } = require('../sorgenti/build.js');
+const { configurazione, uscita, cassetta, CARTELLA_BANCO } = require('../sorgenti/build.js');
 
 function confrontaUscita(e, nome, atteso) {
   const reale = leggiUscita(nome);
@@ -23,6 +23,8 @@ function prova() {
   // Due app dallo stesso codice (T-033): ogni uscita è quella che il montaggio produce per quella app.
   confrontaUscita(e, 'pubblica', uscita(cfg, 'pubblica'));
   confrontaUscita(e, 'redazione', uscita(cfg, 'redazione'));
+  // La cassetta del banco (15/12/2026): un file a parte, accanto alle due app, che il sito non pubblica.
+  confrontaUscita(e, CARTELLA_BANCO, cassetta(cfg));
   if (fs.existsSync(path.join(RADICE, 'dist', 'prova-nome'))) {
     const c2 = { ...cfg, nome: 'Nomeprova' };
     confrontaUscita(e, 'prova-nome/pubblica', uscita(c2, 'pubblica'));

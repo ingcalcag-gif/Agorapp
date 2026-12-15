@@ -210,15 +210,23 @@ const JS_MODULI = ['testo.js', 'memoria.js', 'eventi.js', 'nascosti.js', 'quadra
 // Dal blocco 14: il controllo dei file cifrati dell'archivio dei registri (T-053) e la copia di sicurezza degli eventi (T-054).
 // Dal 15/12/2026 (T-065): l'elenco delle chiavi ammesse dagli sportelli, cioè il file «chiavi.json» che la schermata
 // «Chiavi» prepara per lo spazio riservato; usa pacchetto.js, quindi viene dopo.
-const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'elenco-chiavi.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js'];
+// Dal 15/12/2026 anche la cassetta del banco (banco-prova.js): il deposito e l'archivio finto dello sportello di prova, che
+// prima stavano nei pezzi comuni e quindi anche nell'app pubblica (difetto C-11 del controllo del 30/11/2026).
+const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'elenco-chiavi.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js', 'banco-prova.js'];
 // Solo nell'app della redazione, finché non c'è Bunny (T-065): la logica dello sportello di pubblicazione, che lo sportello
 // di prova fa girare nel browser (T-038), e i confini delle regioni che le servono per i numeri dell'indice.
 // Dal blocco 14 anche la logica dello sportello dell'archivio dei registri (T-053).
-const SPORTELLI_RED = ['pubblicazione.js', 'archivio.js'];
-// In tutte e due le app: la logica dello sportello delle segnalazioni (T-051). Sul collegamento di prova l'app pubblica
-// la fa girare nel browser per depositare (porta aperta) e l'app della redazione per leggere (porta firmata), sullo
-// stesso archivio finto dello sportello di prova; altrove non si usa (decisione del 26/11/2026).
-const SPORTELLI = ['segnalazioni.js'];
+// Dal 15/12/2026 anche la logica dello sportello delle segnalazioni (T-051), che l'app della redazione fa girare sul
+// banco di prova per leggere (porta firmata).
+const SPORTELLI_RED = ['pubblicazione.js', 'archivio.js', 'segnalazioni.js'];
+// La cassetta del banco (15/12/2026; difetto C-11 del controllo del 30/11/2026; decisione di Lorenzo del 14/12/2026,
+// strada A). Sul banco di prova l'app pubblica deposita le segnalazioni inventate nello sportello di prova (porta aperta)
+// e legge il suo archivio finto. Fino al 15/12 la logica dello sportello delle segnalazioni e il codice dell'archivio
+// finto stavano dentro l'app pubblica, quindi anche sul sito, dove non servono mai. Ora stanno in un file a parte,
+// dist/banco/cassetta.js, che l'app pubblica chiede soltanto sul banco di prova (sorgenti/parti/app2.js). Sta nel
+// repository accanto alle due app; il fattorino porta su Bunny soltanto dist/pubblica e dist/redazione.
+const CASSETTA = [['sportelli', 'segnalazioni.js'], ['sorgenti', 'moduli', 'banco-prova.js']];
+const CARTELLA_BANCO = 'banco', FILE_CASSETTA = 'cassetta.js';
 // Un solo modulo JavaScript, in quest'ordine (app1 apre, app6 chiude). Gli strumenti della Redazione (sorgenti/redazione/)
 // entrano prima di app6, soltanto nell'app della redazione.
 const JS_APP = ['app1.js', 'app2.js', 'app3.js', 'app4.js', 'app5.js', 'app7.js'];
@@ -270,7 +278,6 @@ function monta(cfg, quale = 'pubblica', opzioni = {}) {
   }
   const css = CSS.map(f => pezzo(PARTI, f)).concat(red ? CSS_RED.map(f => pezzo(REDAZIONE, f)) : []).join('\n');
   const moduli = JS_MODULI.map(f => leggi(MODULI, f)).concat(red ? JS_MODULI_RED.map(f => leggi(MODULI, f)) : [], red ? SPORTELLI_RED.map(f => leggi(RADICE, 'sportelli', f)) : [],
-    SPORTELLI.map(f => leggi(RADICE, 'sportelli', f)),
     red ? ['(window.AGR_MODULI = window.AGR_MODULI || {}).regioni = ' + JSON.stringify(JSON.parse(leggi(DATI, 'regioni.json')).regioni) + ';'] : []).join('\n');
 
   const file = {
@@ -408,6 +415,15 @@ function uscita(cfg, quale = 'pubblica', opzioni = {}) {
   return file;
 }
 
+/* La cassetta del banco: un file solo, {cassetta.js: testo}, compattato e controllato come i file dell'app pubblica. */
+function cassetta(cfg, opzioni = {}) {
+  const codice = CASSETTA.map(p => leggi(RADICE, ...p)).join('\n');
+  const file = { [FILE_CASSETTA]: '/* Cassetta del banco, montata da sorgenti/build.js (' + CASSETTA.map(p => p.join('/')).join(', ') + '): non modificare qui.\n   Serve soltanto sul banco di prova, cioè con l\'app aperta dal repository: non va sul sito. */\n' +
+    compattaJs(codice, FILE_CASSETTA, !!(opzioni.leggibile || opz.leggibile)) + '\n' };
+  controlloFinale(file, cfg, 'pubblica');
+  return file;
+}
+
 /* ---------- Scrittura delle uscite ---------- */
 function scrivi(cartella, file) {
   const dentro = path.relative(RADICE, cartella);
@@ -438,10 +454,16 @@ function main() {
     controllaSintassi(c);
     fatte.push(path.relative(RADICE, c) + '/ (app.js ' + Math.round(file['app.js'].length / 1024) + ' KB)');
   }
+  /* la cassetta del banco accanto alle due app (non nella copia di prova con un altro nome, che monta la sola app pubblica) */
+  if (uscite.length === APP.length) {
+    const c = path.join(base, CARTELLA_BANCO), file = cassetta(cfg);
+    scrivi(c, file); controllaSintassi(c);
+    fatte.push(path.relative(RADICE, c) + '/ (' + FILE_CASSETTA + ' ' + Math.round(file[FILE_CASSETTA].length / 1024) + ' KB)');
+  }
   console.log('Montaggio riuscito: ' + fatte.join(', '));
 }
 
 if (require.main === module) {
   try { main(); } catch (e) { console.error(e.message); process.exit(1); }
 }
-module.exports = { monta, configurazione, controllaIndirizzi, INDIRIZZI_SOLO_REDAZIONE, riempi, fileVendor, completa, uscita, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI };
+module.exports = { monta, configurazione, controllaIndirizzi, INDIRIZZI_SOLO_REDAZIONE, riempi, fileVendor, completa, uscita, cassetta, CARTELLA_BANCO, FILE_CASSETTA, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI };

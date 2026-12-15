@@ -11,6 +11,8 @@ Il montaggio legge soltanto i file di `sorgenti/` e scrive due uscite:
 - `dist/pubblica/`: l'app pubblica, la sola cartella che il sito pubblica;
 - `dist/redazione/`: l'app della redazione: lo stesso codice, con in più gli strumenti di `sorgenti/redazione/` (T-033).
 
+Accanto alle due app scrive `dist/banco/cassetta.js`, la cassetta del banco: non è un'app e non va sul sito (sezione «La cassetta del banco» qui sotto).
+
 ## Due app dallo stesso codice (T-033)
 
 Nell'app pubblica non entra nessuna riga degli strumenti della Redazione (libro mastro, § 2.4). Funziona così:
@@ -74,6 +76,17 @@ Chi usa questi indirizzi lo decide una regola sola, `sorgenti/moduli/banco.js`:
 - **da ogni altro indirizzo** (l'app sul suo nome, le copie di prova dei rami su Bunny) l'app usa gli indirizzi della configurazione, e nessuna cosa finta.
 
 Il banco si riconosce dal tratto `/dist/` nel percorso della pagina: il fattorino porta su Bunny il contenuto di `dist/pubblica` e `dist/redazione`, senza la cartella `dist`. Sul dominio del servizio (quello di `app_pubblica`, con tutti i suoi nomi) il banco non c'è mai, qualunque sia il percorso. Quindi scrivere un indirizzo nella configurazione non «accende» nulla sul banco di prova; lo accende per chi apre l'app da Bunny.
+
+### La cassetta del banco
+
+Lo sportello di prova serve soltanto sul banco. Fino al 15/12/2026 il suo codice stava nei pezzi comuni, quindi anche dentro l'app pubblica che va sul sito: la logica dello sportello delle segnalazioni e il codice che tiene e legge l'archivio finto (difetto C-11 del controllo del 30/11/2026). Dal 15/12/2026 (decisione di Lorenzo del 14/12/2026) quel codice è uscito dall'app pubblica:
+
+- sta in `moduli/banco-prova.js` (deposito e archivio finto) e in `sportelli/segnalazioni.js` (la logica dello sportello);
+- nell'app della redazione entra nel montaggio, come prima;
+- per l'app pubblica il montaggio lo scrive in un file a parte, `dist/banco/cassetta.js`. L'app pubblica lo chiede soltanto sul banco di prova, e soltanto quando in quel browser lo sportello di prova ha già un archivio finto; se il file non arriva, va avanti come se lo sportello di prova non ci fosse;
+- il file sta nel repository, accanto alle due app, perché il collegamento di prova lo legge da lì. Il fattorino porta su Bunny soltanto `dist/pubblica` e `dist/redazione`: sul sito la cassetta non c'è, e l'app non la chiede.
+
+Nell'app pubblica restano le poche righe che chiedono la cassetta e la usano (`parti/app2.js`, `parti/app3.js`). Prove: `prove/due-app.js` (che cosa sta dove; il fattorino non la conosce), `prove/uscite.js` (il file è quello che i sorgenti producono), `prove/browser/banco.js` (nessuno la chiede fuori dal banco, né un telefono nuovo sul banco) e `prove/browser/sportello.js` (l'app pubblica la chiede quando l'archivio finto c'è).
 
 Nel codice dell'app nessuno legge `indirizzi` per conto suo: si usa `indirizzoVero('<voce>')` (vuoto sul banco) e, per sapere se si è sul banco, `BANCO` (`sorgenti/parti/app1.js`). Fa eccezione la ricerca degli indirizzi, che è la stessa dentro e fuori dal banco. La ricerca degli indirizzi resta l'unico servizio esterno che le prove «chiamano», e ogni richiesta delle prove verso l'esterno è bloccata.
 

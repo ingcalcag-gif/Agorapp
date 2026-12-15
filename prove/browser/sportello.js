@@ -15,7 +15,10 @@
    8. Svuotato lo sportello di prova, l'app pubblica torna all'archivio di prima; nella redazione nessun errore in
       rosso, solo il riquadro che chiede di consegnare di nuovo le chiavi.
    A ogni lettura la barra degli strati dell'app pubblica dice «archivio dello sportello di prova di questo browser»
-   quando, e solo quando, l'app legge l'archivio finto. */
+   quando, e solo quando, l'app legge l'archivio finto.
+   Dal 15/12/2026 (difetto C-11 del controllo del 30/11/2026) il codice che legge l'archivio finto non sta più nell'app
+   pubblica: arriva con la cassetta del banco (dist/banco/cassetta.js), che l'app pubblica chiede soltanto quando in questo
+   browser l'archivio finto c'è; l'app della redazione non la chiede mai. */
 'use strict';
 const { esito, eseguiDaSola } = require('../comune.js');
 const { playwright, server, apri, giorno, pausa, archivio, eventoProva, eventiCaricati, giudizioProva } = require('./comune.js');
@@ -40,6 +43,9 @@ async function prova() {
     await ctx.route(u => u.hostname === 'photon.komoot.io', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(RICERCA) }));
     const p = await ctx.newPage(), pp = await ctx.newPage();
     for (const [x, n] of [[p, 'redazione'], [pp, 'pubblica']]) x.on('pageerror', y => err('errore nella pagina (' + n + '): ' + y.message));
+    /* chi chiede la cassetta del banco */
+    const cassetta = { redazione: 0, pubblica: 0 };
+    for (const [x, n] of [[p, 'redazione'], [pp, 'pubblica']]) x.on('request', r => { if (new URL(r.url()).pathname.endsWith('/dist/banco/cassetta.js')) cassetta[n]++; });
     const tocca = async (sel, dove) => { const l = p.locator(sel).first(); if (!(await l.count())) { err(`${dove}: non trovo ${sel}`); return false; }
       try { await l.click({ timeout: 15000 }); } catch (x) { err(`${dove}: non riesco a toccare ${sel}`); return false; } await pausa(350); return true; };
     const testo = () => p.locator(F).innerText().catch(() => '');
@@ -65,6 +71,7 @@ async function prova() {
     /* prima di tutto l'app pubblica legge l'archivio di prima */
     let a = await pubblica(2);
     if (a.finto || a.n !== 2) err('prima di ogni pubblicazione l\'app pubblica deve leggere l\'archivio di prima (2 eventi), non lo sportello di prova: ' + JSON.stringify(a));
+    if (cassetta.pubblica) err('prima di ogni pubblicazione, senza archivio finto in questo browser, l\'app pubblica non deve chiedere la cassetta del banco');
 
     /* le chiavi */
     await p.goto(s.url + 'index.html'); await p.waitForSelector('[data-az="elenco"]'); await pausa(400);
@@ -105,6 +112,8 @@ async function prova() {
     }
     a = await pubblica(1);
     if (!a.finto || a.n !== 1 || !/Evento inventato dello sportello/.test(a.titoli)) err('l\'evento pubblicato non arriva nell\'app pubblica: ' + JSON.stringify(a));
+    if (!cassetta.pubblica) err('con l\'archivio finto in questo browser l\'app pubblica doveva chiedere la cassetta del banco');
+    if (cassetta.redazione) err('l\'app della redazione non deve chiedere la cassetta del banco: quel codice lo ha nel montaggio');
 
     /* 3 */
     if (await tocca(F + '[data-pbev]', 'evento') && await tocca(F + '[data-az="pb-correggi"]', 'correggi')) {

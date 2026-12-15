@@ -280,7 +280,7 @@ const segnVero = () => indirizzoVero('sportello_segnalazioni');
 let segnProva = null;
 /* lo sportello delle segnalazioni di prova: la stessa logica dello sportello vero, sull'archivio finto dello sportello di prova;
    l'app pubblica usa soltanto la porta aperta, la redazione anche quella firmata (con il pacchetto) */
-const sportelloSegnProva = () => SPORTELLO_PROVA_DOVE && MEM.file && MODULI.segnalazioniSportello
+const sportelloSegnProva = () => SPORTELLO_PROVA_DOVE && MEM.file && MODULI.bancoProva && MODULI.segnalazioniSportello
   ? (segnProva || (segnProva = MODULI.segnalazioniSportello.crea({deposito:depositoProva()/*@red*/, pacchetto:MODULI.pacchetto/*@fine*/}))) : null;
 /* una richiesta allo sportello delle segnalazioni (testo) → {stato, corpo} */
 async function chiediSegnalazioni(testo){
@@ -290,14 +290,17 @@ async function chiediSegnalazioni(testo){
     let c = null; try{ c = await r.json(); }catch(e){ c = null; }
     return {stato:r.status, corpo:c||{}};
   }
+  await cassettaBanco();   /* sul banco di prova la logica dello sportello arriva con la cassetta (app2.js) */
   const p = sportelloSegnProva(); if(!p) return {stato:0, corpo:{motivo:'assente'}};
   return p.ricevi(testo);
 }
 /* come parte la segnalazione: «sportello» (vero), «prova» (sportello di prova con il lucchetto) o «posta» */
 async function modoSegnalazione(){
   if(segnVero()) return (CFG.segnalazioni||{}).sportello ? 'sportello' : 'posta';
-  const p = sportelloSegnProva();
-  if(p){ try{ if(await MEM.file.has('prova_sportello') && await p.lucchetto()) return 'prova'; }catch(e){} }
+  /* sul banco di prova: solo se in questo browser c'è già un archivio finto si chiede la cassetta con lo sportello di prova */
+  try{
+    if(SPORTELLO_PROVA_DOVE && MEM.file && await MEM.file.has('prova_sportello')){ await cassettaBanco(); const p = sportelloSegnProva(); if(p && await p.lucchetto()) return 'prova'; }
+  }catch(e){}
   return 'posta';
 }
 function apriSegnala(id){

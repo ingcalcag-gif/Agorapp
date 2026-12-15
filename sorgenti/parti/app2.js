@@ -238,27 +238,28 @@ const ARCHIVIO_DOVE = (() => {
    del repository. Così il giro intero (pubblica, correggi, sospendi, ritira) si prova sul telefono senza Bunny. Lo
    sportello di prova esiste soltanto sul banco di prova: fuori dal banco questo tratto non fa nulla. */
 const SPORTELLO_PROVA_DOVE = BANCO ? BANCO + 'prova/sportello/' : '';
-/* Il deposito dello sportello di prova: i percorsi diventano indirizzi finti sotto prova/sportello/, nella memoria del
-   browser per i file (voce prova_sportello), che nessuno chiede alla rete. Lo usano lo sportello di pubblicazione di prova
-   dell'app della redazione (T-038) e lo sportello delle segnalazioni di prova (T-051), in tutte e due le app. La memoria si
-   apre a ogni passo: dopo «Svuota lo sportello di prova» non resta in mano una memoria cancellata. */
-function depositoProva(){
-  const base = SPORTELLO_PROVA_DOVE, cassa = () => MEM.file.open('prova_sportello');
-  return {
-    leggi: async p => { const r = await (await cassa()).match(base + p); return r ? r.text() : null; },
-    scrivi: async (p, t) => { await (await cassa()).put(base + p, new Response(t, {headers:{'content-type':'application/json'}})); },
-    togli: async p => { await (await cassa()).delete(base + p); },
-    elenca: async pre => (await (await cassa()).keys()).map(r => r.url).filter(u => u.startsWith(base + pre)).map(u => u.slice(base.length))
-  };
-}
+/* La cassetta del banco (15/12/2026; difetto C-11 del controllo del 30/11/2026). Il codice dello sportello di prova non
+   sta più qui: sta in sorgenti/moduli/banco-prova.js (MODULI.bancoProva), che nell'app della redazione entra nel
+   montaggio e nell'app pubblica no. L'app pubblica lo chiede, insieme alla logica dello sportello delle segnalazioni,
+   soltanto sul banco di prova e soltanto quando in questo browser c'è già un archivio finto: è il file
+   dist/banco/cassetta.js, che sta nel repository accanto alle due app e che il fattorino non porta su Bunny. Fuori dal
+   banco nessuno lo chiede, e se non arriva l'app va avanti come se lo sportello di prova non ci fosse. */
+/*@pub*/let cassettaChiesta = null;
+const cassettaBanco = () => cassettaChiesta || (cassettaChiesta = !BANCO || MODULI.bancoProva ? Promise.resolve() : new Promise(fatto => {
+  const s = document.createElement('script'); s.src = BANCO + 'dist/banco/cassetta.js'; s.onload = s.onerror = () => fatto(); document.head.appendChild(s); }));/*@fine*/
+/*@red*/const cassettaBanco = () => Promise.resolve();/*@fine*/
+/* La memoria del browser per i file dello sportello di prova (voce prova_sportello): si apre a ogni passo. */
+const cassaProva = () => MEM.file.open('prova_sportello');
+/* Il deposito dello sportello di prova: lo usano lo sportello di pubblicazione di prova e quello dell'archivio, nell'app
+   della redazione (T-038, T-053), e lo sportello delle segnalazioni di prova (T-051), in tutte e due le app. */
+const depositoProva = () => MODULI.bancoProva.deposito(SPORTELLO_PROVA_DOVE, cassaProva);
 async function sorgenteArchivio(){
   const vera = {dove:ARCHIVIO_DOVE, fetch:window.fetch.bind(window), finto:false};
   if(!SPORTELLO_PROVA_DOVE || !MEM.file) return vera;
   try{
     if(!(await MEM.file.has('prova_sportello'))) return vera;
-    const c = await MEM.file.open('prova_sportello'), dove = SPORTELLO_PROVA_DOVE+'pubblico/';
-    if(!(await c.match(dove+'indice.json'))) return vera;
-    return {dove, finto:true, fetch:async u => (await c.match(String(u))) || new Response('', {status:404})};
+    await cassettaBanco(); if(!MODULI.bancoProva) return vera;
+    return (await MODULI.bancoProva.sorgente(SPORTELLO_PROVA_DOVE, cassaProva)) || vera;
   }catch(e){ return vera; }
 }
 let ARCHIVIO_FINTO = false;

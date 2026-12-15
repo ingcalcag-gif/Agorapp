@@ -69,6 +69,29 @@ function prova() {
   for (const k of ['Importa eventi da Excel', 'Storico delle operazioni']) if (k in trP.en) err(`traduzioni: «${k}» è un testo degli strumenti della Redazione e sta ancora nell'app pubblica`);
   for (const k of ['Impostazioni', 'Salva in calendario', 'Spazio esaurito sul telefono: elimina qualche evento.']) if (!(k in trP.en)) err(`traduzioni: manca «${k}» nell'app pubblica`);
 
+  /* ---------- 2 bis. la cassetta del banco (15/12/2026; difetto C-11 del controllo del 30/11/2026) ----------
+     La logica dello sportello delle segnalazioni e il codice dell'archivio finto dello sportello di prova non stanno più
+     nell'app pubblica: stanno nella cassetta, dist/banco/cassetta.js, che l'app pubblica chiede soltanto sul banco di
+     prova. Nell'app pubblica restano le poche righe che la chiedono e la usano; il fattorino non la conosce. */
+  {
+    const LOGICA = [[/riservato\/segnalazioni\//, 'la logica dello sportello delle segnalazioni'], [/\)\.segnalazioniSportello\s*=/, 'la logica dello sportello delle segnalazioni'],
+      [/\)\.bancoProva\s*=/, 'il deposito e l\'archivio finto dello sportello di prova'], [/function depositoProva|pubblico\/indice\.json|prova\/sportello\/pubblico/, 'il codice dell\'archivio finto']];
+    for (const [f, t] of Object.entries(pub)) { if (!SUOI.test(f) || typeof t !== 'string') continue;
+      for (const [re, che] of LOGICA) { const m = t.match(re); if (m) err(`dist/pubblica/${f}: contiene «${m[0]}» (${che}): sta nella cassetta del banco, non nell'app pubblica`); } }
+    /* la richiesta della cassetta: una riga sola, che parte soltanto sul banco (BANCO non vuoto); i commenti non contano */
+    const CHIEDE = /s\.src = BANCO \+ 'dist\/banco\/cassetta\.js'/, SOLO_SUL_BANCO = /!BANCO \|\| MODULI\.bancoProva \? Promise\.resolve\(\)/;
+    if (!CHIEDE.test(pub['app.js']) || !SOLO_SUL_BANCO.test(pub['app.js'])) err('dist/pubblica/app.js: non trovo la richiesta della cassetta del banco, fatta soltanto sul banco di prova');
+    if (CHIEDE.test(red['app.js'])) err('dist/redazione/app.js: l\'app della redazione ha la cassetta nel montaggio e non la deve chiedere');
+    const B = require('../sorgenti/build.js'), cas = B.cassetta(cfg, { leggibile: true })[B.FILE_CASSETTA] || '';
+    for (const [re, che] of LOGICA.slice(1, 3)) if (!re.test(cas)) err('dist/banco/cassetta.js: manca ' + che);
+    for (const [re, che] of LOGICA.slice(1, 3)) if (!re.test(red['moduli.js'])) err('dist/redazione/moduli.js: manca ' + che);
+    for (const u of ['pubblica', 'redazione']) for (const f of Object.keys(leggiUscita(u))) if (/cassetta/.test(f)) err(`dist/${u}/${f}: la cassetta del banco non sta dentro un'app`);
+    /* il fattorino porta su Bunny soltanto le due app */
+    const lavoro = fs.readFileSync(path.join(RADICE, '.github', 'workflows', 'pubblica.yml'), 'utf8');
+    const cartelle = [...lavoro.matchAll(/--cartella=(\S+)/g)].map(m => m[1]);
+    if (!cartelle.length || cartelle.some(c => c !== 'dist/pubblica' && c !== 'dist/redazione') || /dist\/banco/.test(lavoro)) err('.github/workflows/pubblica.yml: il fattorino deve portare soltanto dist/pubblica e dist/redazione, mai la cassetta del banco (' + cartelle.join(', ') + ')');
+  }
+
   /* ---------- 3. l'app della redazione ---------- */
   for (const [re, che] of [[/FOGLI_RED/, 'gli strumenti'], [/function fChiavi/, 'la schermata delle chiavi'], [/function disegnaMisure/, 'le Misure'], [/function foglioStorico/, 'lo storico']])
     if (!re.test(red['app.js'])) err('dist/redazione/app.js: mancano ' + che);
