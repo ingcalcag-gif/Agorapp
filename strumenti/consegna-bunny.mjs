@@ -39,6 +39,8 @@ export const CONTRASSEGNI = ['pubblica', 'redazione', 'prove'];
 export const FILE_CONTRASSEGNO = 'spazio.json';
 /* Il tempo massimo di una richiesta all'archiviazione, risposta compresa, in millisecondi. */
 export const TEMPO_MASSIMO = 60000;
+/* quante volte si ritenta un file che Bunny rifiuta con 400 (oltre al primo tentativo) */
+export const RITENTA_400 = 3;
 const BREVI = new Set(['index.html', 'sw.js', 'avvisi.json', 'emergenza.json']);
 const PREFISSO_PROVE = /^prove\/[A-Za-z0-9-]{1,100}\/(pubblica|redazione)\/$/;
 const NOME_SPAZIO = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -142,13 +144,22 @@ export async function consegna({ cartella, base, chiave, contrassegno, prefisso 
   const remoto = await elenca(prefisso);
 
   /* carica: prima i file a lunga scadenza, per ultimi quelli a scadenza breve; salta quelli già uguali */
-  let caricati = 0, uguali = 0;
+  let caricati = 0, uguali = 0, ritentati = 0;
   for (const passo of ['lunghi', 'brevi']) for (const f of locali) {
     if (BREVI.has(f) !== (passo === 'brevi')) continue;
     const corpo = fs.readFileSync(path.join(cartella, f));
     const impronta = crypto.createHash('sha256').update(corpo).digest('hex').toUpperCase();
     if (remoto.file.get(prefisso + f) === impronta) { uguali++; continue; }
-    const r = await chiedi('PUT', prefisso + f, { headers: { 'Content-Type': 'application/octet-stream', Checksum: impronta }, body: corpo });
+    /* Bunny a volte rifiuta un file con «400 Unable to upload file» e lo accetta al tentativo dopo (prima consegna del
+       15/12/2026: due giri, due file diversi rifiutati, gli altri caricati). Scrivere lo stesso file con la stessa impronta
+       è un'operazione che si può ripetere senza danni: un 400 si ritenta fino a tre volte, con pause crescenti. */
+    let r;
+    for (let giro = 0; ; giro++) {
+      r = await chiedi('PUT', prefisso + f, { headers: { 'Content-Type': 'application/octet-stream', Checksum: impronta }, body: corpo });
+      if (r.status !== 400 || giro >= RITENTA_400) break;
+      ritentati++;
+      await new Promise(fatto => setTimeout(fatto, attesa * 2 * (giro + 1)));
+    }
     if (r.status < 200 || r.status > 299) throw fermo(`${f} non si carica (${rifiuto(r)})`);
     caricati++;
   }
@@ -174,8 +185,8 @@ export async function consegna({ cartella, base, chiave, contrassegno, prefisso 
     if (r.status !== 404 && (r.status < 200 || r.status > 299)) throw fermo(`la cartella ${d.slice(prefisso.length)} non si toglie (${rifiuto(r)})`);
     cartelleTolte++;
   }
-  scrivi(`${cartella} → ${prefisso || 'radice dello spazio'}: ${caricati} file caricati, ${uguali} già uguali, ${tolti} tolti` + (cartelleTolte ? `, ${cartelleTolte} cartelle vuote tolte` : '') + '.');
-  return { caricati, uguali, tolti, cartelleTolte };
+  scrivi(`${cartella} → ${prefisso || 'radice dello spazio'}: ${caricati} file caricati, ${uguali} già uguali, ${tolti} tolti` + (cartelleTolte ? `, ${cartelleTolte} cartelle vuote tolte` : '') + (ritentati ? `, ${ritentati} tentativi ripetuti dopo un rifiuto di Bunny` : '') + '.');
+  return { caricati, uguali, tolti, cartelleTolte, ritentati };
 }
 
 /* Gli argomenti della riga di comando: --nome=valore. */

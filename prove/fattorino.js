@@ -141,7 +141,7 @@ async function prova() {
   for (const f of lavori) if (!/^permissions:\n {2}contents: read$/m.test(y[f])) err(f + ': permessi di sola lettura sul repository');
 
   /* 3 */
-  const { consegna, argomenti, SERVER_AMMESSI, FILE_CONTRASSEGNO, TEMPO_MASSIMO } = await import('../strumenti/consegna-bunny.mjs');
+  const { consegna, argomenti, SERVER_AMMESSI, FILE_CONTRASSEGNO, TEMPO_MASSIMO, RITENTA_400 } = await import('../strumenti/consegna-bunny.mjs');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fattorino-'));
   const scriviCartella = (nome, file) => { const c = path.join(tmp, nome); fs.rmSync(c, { recursive: true, force: true }); for (const [f, t] of Object.entries(file)) { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), t); } return c; };
   const APP = { 'index.html': '<!doctype html>uno', 'sw.js': '/* v1 */', 'app.js': 'a()', 'avvisi.json': '[]', 'emergenza.json': '{}', 'lib/mappa.js': 'm()', 'testi/it/note.html': 'n', '.well-known/tdmrep.json': '[]', 'vecchia/dentro/x.js': 'x', 'tolto.js': 't' };
@@ -221,6 +221,20 @@ async function prova() {
       : A.richiesta(u, o);
     const cMotivo = scriviCartella('motivo', Object.assign({}, APP2, { 'nuovo-rifiutato.js': 'r' }));
     await fermato('un file rifiutato con un motivo', { cartella: cMotivo, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: rifiutaFile }, /non si carica \(risposta 400: Motivo inventato con la chiave \*\*\*\)/);
+    /* Bunny che rifiuta un file una volta con 400 e lo accetta al tentativo dopo (prima consegna del 15/12/2026): la
+       consegna riesce; con un rifiuto che dura, si ferma dopo 1 + RITENTA_400 tentativi su quel file */
+    const giaRifiutati = new Set(); let putRifiutati = 0;
+    const unaVolta = async (u, o) => {
+      if (o.method === 'PUT' && !String(u).endsWith('/spazio.json') && !giaRifiutati.has(String(u))) { giaRifiutati.add(String(u)); return { status: 400, text: async () => '{"HttpCode":400,"Message":"Unable to upload file:"}' }; }
+      return A.richiesta(u, o);
+    };
+    const cUna = scriviCartella('una-volta', Object.assign({}, APP2, { 'nuovo-a.js': 'a', 'nuovo-b.js': 'b' }));
+    r = await fai({ cartella: cUna, base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: unaVolta });
+    if (r.caricati !== 2 || r.ritentati !== 2) err('consegna: un file rifiutato una volta con 400 si ritenta e la consegna riesce: ' + JSON.stringify(r));
+    const sempre = async (u, o) => { if (o.method === 'PUT' && String(u).endsWith('/nuovo-c.js')) { putRifiutati++; return { status: 400, text: async () => '{"HttpCode":400,"Message":"Unable to upload file:"}' }; } return A.richiesta(u, o); };
+    await fermato('un file rifiutato sempre con 400', { cartella: scriviCartella('sempre', Object.assign({}, APP2, { 'nuovo-c.js': 'c' })), base: base('app-pubblica'), contrassegno: 'pubblica', richiesta: sempre }, /nuovo-c\.js non si carica \(risposta 400: Unable to upload file:\)/);
+    if (putRifiutati !== 1 + RITENTA_400) err('consegna: un file rifiutato sempre si tenta ' + (1 + RITENTA_400) + ' volte, non ' + putRifiutati);
+    await fai({ cartella: c, base: base('app-pubblica'), contrassegno: 'pubblica' });   // lo spazio torna com'era, per le prove che seguono
     /* un inciampo solo: la prima richiesta resta appesa, poi Bunny risponde, e la consegna riesce */
     let prima = true;
     const inciampa = (u, o) => { if (prima) { prima = false; return appesa(o); } return A.richiesta(u, o); };
