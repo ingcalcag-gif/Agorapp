@@ -108,6 +108,16 @@ function scaricaModello(){
     .catch(() => { st.msgAdmin = tr('Non sono riuscito a preparare il file Excel.'); disegnaFoglio(); });
 }
 /* ======================= Agganci dai pezzi comuni ======================= */
+/* La Redazione sta lavorando a qualcosa che un ricaricamento della pagina interromperebbe? Lo chiede «Aggiorna ora»
+   (app6.js, 15/12/2026): con un lavoro in corso il tasto non ricarica, e le altre schede aspettano a ricaricarsi.
+   Pubblicazione e sistemazione, chiavi, copia di sicurezza, pacchetto per l'assistenza, archivio dei registri,
+   ricerche di un nome, segnalazioni, «Togli il nome», importazioni da Excel e da calendario. */
+function redazioneAlLavoro(){
+  try{
+    return !!(PB.lavoro || PB.attesa || (PB.sistema && PB.sistema.lavoro) || CH.lavoro || CS.lavoro || PA.lavoro || AR.lavoro || RN.lavoro || RP.lavoro || SG.lavoro || TN.lavoro
+      || (IX.stato && (IX.stato.lavoro || IX.stato.fase==='leggo' || IX.stato.fase==='cerco')) || (CAL.stato && CAL.stato.fase==='leggo'));
+  }catch(e){ return false; }
+}
 const FOGLI_RED = {admin:fAdmin, aform:fEventoForm, 'pb-importa':fPbImporta, chiavi:fChiavi, 'chiavi-elenco':fChiaviElenco, verifica:fVerifica, pubblica:fPubblica, 'pb-evento':fPbEvento, 'pb-storico':fPbStorico, 'pb-copia':fPbCopia, 'pb-fonti':fPbFonti, 'pb-fonte':fPbFonte,
   'pb-registro':fPbRegistro, 'pb-np':fPbNp, 'pb-np-riga':fPbNpRiga, 'pb-regimporta':fPbRegImporta, 'pb-confronto':fPbConfronto, 'pb-calendario':fPbCalendario};
 /* un tocco: true se era per gli strumenti della Redazione */

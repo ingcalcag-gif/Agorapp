@@ -12,6 +12,9 @@
    4. Una versione nuova si prepara in silenzio e aspetta: finché l'app è in uso (anche dopo una ricarica, anche con
       un foglio aperto) resta quella di prima; entra in uso da sé quando l'app non è in vista e non c'è nulla di
       aperto, e allora i file della versione di prima sono cancellati.
+   4 bis. «Aggiorna ora» (15/12/2026): con una versione nuova pronta, Impostazioni mostra il tasto. Con un modulo non
+      finito il tasto non ricarica e lo dice; chiuso il modulo, la versione nuova entra in uso subito. Un'altra scheda
+      della stessa app con un modulo a metà non si ricarica: lo fa quando il modulo è chiuso e l'app non è in vista.
    5. Interruttore d'emergenza: quando emergenza.json dice di scartare la versione, la copia si cancella, il service
       worker si toglie e l'app si ricarica dalla rete, senza riattivarlo.
    6. Un telefono nuovo a cui arriva un file che non è quello della versione: la copia non si fa e la guida «Senza
@@ -32,8 +35,10 @@ async function prova() {
   if (!pw) { e.saltata = true; e.note.push('Playwright non installato: npm ci in prove/ (su GitHub Actions gira sempre)'); return e; }
   const err = x => e.errori.push(x);
   const cfg = configurazione();
-  const A = uscita(cfg), B = uscita({ ...cfg, aspetto: { ...cfg.aspetto, colore_tema: '#FFFDF7' } });   // due versioni dell'app
-  const vA = versioneDi(A), vB = versioneDi(B);
+  const A = uscita(cfg);
+  let B = uscita({ ...cfg, aspetto: { ...cfg.aspetto, colore_tema: '#FFFDF7' } });   // due versioni dell'app (la terza, per «Aggiorna ora», al punto 4 bis)
+  const vA = versioneDi(A);
+  let vB = versioneDi(B);
   if (vA === vB) err('le due versioni di prova hanno lo stesso numero');
   let attuale = A, lento = false, letture = 0;
   /* quando «lento» è acceso, una lettura su due del file d'emergenza arriva in ritardo: così la pagina lo sta ancora
@@ -187,6 +192,51 @@ async function prova() {
     const vecchie = chiavi.map(u => decodeURIComponent(u.slice(base.length))).filter(k => !buone.has(k));
     if (vecchie.length) err('dopo l\'aggiornamento restano nella copia file della versione di prima: ' + vecchie.slice(0, 3).join(', '));
     e.note.push(`aggiornamento da ${vA} a ${vB}: preparato a pagina aperta, in attesa finché l'app è in uso, entrato in uso da sé con l'app non in vista; i file di prima cancellati; una versione con un file manomesso è stata rifiutata`);
+
+    /* ---------- 4 bis. «Aggiorna ora» ---------- */
+    {
+      const C = uscita({ ...cfg, aspetto: { ...cfg.aspetto, colore_tema: '#FFFDF8' } }), vC = versioneDi(C);
+      if (vC === vB) err('«Aggiorna ora»: la terza versione di prova ha lo stesso numero della seconda');
+      attuale = C;
+      await apriApp();
+      if (!(await aspetta(inAttesa))) err('«Aggiorna ora»: la terza versione non si è preparata');
+      /* un'altra scheda della stessa app, con un modulo a metà */
+      const p2 = await ctx.newPage();
+      await p2.goto(s.url + 'index.html'); await p2.waitForSelector('[data-az="elenco"]'); await pausa(400);
+      await p2.locator('[data-az="nuovo"]').first().click(); await p2.waitForSelector('#f-titolo'); await p2.locator('#f-titolo').fill('Modulo lasciato a metà');
+      /* questa scheda: un modulo non finito, poi Impostazioni */
+      if (await tocca('[data-az="nuovo"]', '«Aggiorna ora», Off-Grid nuovo')) {
+        await p.locator('#f-titolo').fill('Titolo inventato').catch(() => {});
+        await tocca('[data-az="impostazioni"]', '«Aggiorna ora», impostazioni con il modulo aperto');
+        if (!(await aspetta(async () => (await p.locator(F + '[data-az="aggiorna-ora"]').count()) > 0, 8000))) err('«Aggiorna ora»: con una versione nuova pronta il tasto non compare in Impostazioni');
+        else {
+          await tocca(F + '[data-az="aggiorna-ora"]', '«Aggiorna ora», con il modulo non finito'); await pausa(1500);
+          const testo = (await p.locator(F + '#aggiorna-app').innerText().catch(() => '')) || '';
+          if (!/qualcosa di non finito/.test(testo)) err('«Aggiorna ora» con un modulo non finito: doveva dirlo, invece: «' + testo.slice(0, 160) + '»');
+          if (await versionePagina() !== vB || await versioneSw() !== vB) err('«Aggiorna ora» ha ricaricato l\'app con un modulo non finito');
+        }
+      }
+      /* chiuso tutto, il tasto mette in uso la versione nuova */
+      await tocca(F + '[data-az="chiudi"]', '«Aggiorna ora», chiudi Impostazioni');
+      if (await tocca('[data-az="impostazioni"]', '«Aggiorna ora», impostazioni') && await tocca(F + '[data-az="aggiorna-ora"]', '«Aggiorna ora»')) {
+        if (!(await aspetta(async () => (await versionePagina()) === vC && (await versioneSw()) === vC, 30000))) err('«Aggiorna ora» non ha messo in uso la versione nuova');
+      }
+      await pausa(2500);
+      try {
+        if (await p2.evaluate(() => document.documentElement.getAttribute('data-versione')) !== vB || (await p2.locator('#f-titolo').inputValue().catch(() => '')) !== 'Modulo lasciato a metà')
+          err('«Aggiorna ora»: l\'altra scheda con un modulo a metà si è ricaricata e ha perso il modulo');
+        /* l'altra scheda: chiuso il modulo e con l'app non in vista, si ricarica da sé */
+        await p2.locator('#foglio-slot [data-az="chiudi"]').first().click().catch(() => {}); await pausa(400);
+        const titolo = await p2.evaluate(() => window.AGR.eventi().some(x => x.title === 'Modulo lasciato a metà'));
+        if (titolo) err('«Aggiorna ora»: chiudere il modulo con ✕ non doveva salvarlo');
+        await p2.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+        const fine = Date.now() + 20000; let v2 = '';
+        while (Date.now() < fine) { v2 = await p2.evaluate(() => document.documentElement.getAttribute('data-versione')).catch(() => ''); if (v2 === vC) break; await pausa(400); }
+        if (v2 !== vC) err('«Aggiorna ora»: l\'altra scheda, chiuso il modulo e con l\'app non in vista, non si è ricaricata con la versione nuova (' + v2 + ')');
+      } finally { await p2.close().catch(() => {}); }
+      B = C; vB = vC;   // da qui in avanti la versione in uso è la terza
+      e.note.push('«Aggiorna ora»: rifiutato con un modulo non finito, poi versione nuova in uso subito; l\'altra scheda con un modulo a metà si è ricaricata solo dopo averlo chiuso');
+    }
 
     /* ---------- 5. interruttore d'emergenza ---------- */
     attuale = { ...B, 'emergenza.json': JSON.stringify({ scarta: [vB] }) }; lento = true;

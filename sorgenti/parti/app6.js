@@ -101,7 +101,8 @@ $('app').addEventListener('click', ev => {
     case 'segnala': apriSegnala(d.id); break;
     case 'segnala-invia': inviaSegnalazione(); break;
     case 'citta': apri('citta'); break;
-    case 'impostazioni': st.sel = null; /*@red*/st.msgAdmin = null; /*@fine*/apri('impostazioni'); break;
+    case 'impostazioni': st.sel = null; /*@red*/st.msgAdmin = null; /*@fine*/AGG.avviso = ''; apri('impostazioni'); break;
+    case 'aggiorna-ora': aggiornaOra(); break;
     case 'indietro-impostazioni': apri('impostazioni'); break;
     case 'indietro-legale': indietroLegale(); break;
     case 'semplice': st.semplice = !st.semplice; MEM.scrivi('dl_semplice', st.semplice ? '1' : '0'); $('app').classList.toggle('semplice', st.semplice); disegnaFoglio(); tutto(); break;
@@ -223,8 +224,34 @@ window.addEventListener('pagehide', () => { paginaInUscita = true; });
 window.addEventListener('pageshow', () => { paginaInUscita = false; });
 const versioneInAttesa = () => registrazione && registrazione.waiting && navigator.serviceWorker.controller ? registrazione.waiting : null;
 const nonDisturba = () => !paginaInUscita && document.visibilityState==='hidden' && !st.foglio && !st.form && /*@red*/!st.aform && /*@fine*/!st.posa && st.guida==null && st.sezione==='mappa';
+/* C'è qualcosa che un ricaricamento farebbe perdere? Un modulo non chiuso (evento personale, segnalazione), un punto da
+   posare sulla mappa e, nell'app della redazione, un modulo o un lavoro in corso (redazioneAlLavoro, strumenti.js). */
+const occupata = () => !!(st.form || st.posa || st.segn /*@red*/|| st.aform || (typeof redazioneAlLavoro==='function' && redazioneAlLavoro())/*@fine*/);
+/* Un'altra scheda della stessa app ha messo in uso la versione nuova: questa pagina si ricarica appena non c'è nulla da
+   perdere (15/12/2026: prima si ricaricava subito, anche con un modulo a metà). */
+let ricaricaInAttesa = false;
 function passaAllaVersioneNuova(){
+  if(ricaricaInAttesa){ if(!occupata() && nonDisturba()) location.reload(); return; }
   if(versioneInAttesa() && nonDisturba()) setTimeout(() => { const w = versioneInAttesa(); if(w && nonDisturba()){ try{ w.postMessage('attiva'); }catch(e){} } }, 3000);
+}
+/* «Aggiorna ora» (15/12/2026, deciso da Lorenzo): in Impostazioni, accanto alla versione, quando una versione nuova è
+   pronta. Mette in uso subito la versione nuova e ricarica la pagina, ma soltanto se non c'è nulla di non finito: in quel
+   caso lo dice e non fa nulla. Le altre schede della stessa app si ricaricano appena possono (ricaricaInAttesa). */
+let AGG = {lavoro:false, avviso:''};
+function aggiornaHtml(){
+  if(!versioneInAttesa() && !AGG.lavoro) return '';
+  return `<div class="stack-s" id="aggiorna-app"><p class="meta">${tr('È pronta una versione nuova dell’app. Entra in uso da sola alla prossima apertura, oppure subito con «Aggiorna ora».')}</p>
+    ${AGG.avviso ? `<p class="err" role="alert">${esc(AGG.avviso)}</p>` : ''}
+    <button class="tasto pri pieno" data-az="aggiorna-ora" ${AGG.lavoro ? 'disabled' : ''}>${AGG.lavoro ? tr('Aggiorno l’app…') : tr('Aggiorna ora')}</button></div>`;
+}
+function aggiornaOra(){
+  if(AGG.lavoro) return;
+  if(occupata()){ AGG.avviso = tr('C’è qualcosa di non finito: un modulo o un lavoro in corso. Finiscilo o chiudilo, poi tocca di nuovo «Aggiorna ora».'); disegnaFoglio(); return; }
+  const w = versioneInAttesa();
+  AGG = {lavoro:true, avviso:''}; disegnaFoglio();
+  /* la pagina si ricarica al cambio di versione (controllerchange); se non arriva, si ricarica da sé */
+  if(w){ try{ w.postMessage('attiva'); }catch(e){} }
+  setTimeout(() => location.reload(), w ? 5000 : 0);
 }
 /* Interruttore d'emergenza, dal lato della pagina: il service worker fa lo stesso da sé (sorgenti/sw.js), ma basta che ci
    riesca uno dei due. Si toglie il service worker, se c'è ancora, e si cancella la copia dei file di questa app. Se la
@@ -254,7 +281,8 @@ function seguiRegistrazione(r){
   registrazione = r;
   const segui = w => { if(w) w.addEventListener('statechange', () => {
     if(w.state==='redundant' && !r.active && COPIA_STATO.stato!=='errore') Object.assign(COPIA_STATO, {stato:'errore', file:'', motivo:'rete'});
-    leggiStatoCopia(); }); };
+    leggiStatoCopia();
+    if(st.foglio==='impostazioni' && !AGG.lavoro) disegnaFoglio(); }); };   /* «Aggiorna ora» compare appena la versione nuova è pronta */
   segui(r.installing); r.addEventListener('updatefound', () => { segui(r.installing); leggiStatoCopia(); });
   leggiStatoCopia();
 }
@@ -273,7 +301,9 @@ function avviaCopia(){
   navigator.serviceWorker.getRegistration().then(seguiRegistrazione).catch(() => {});
   let servita = !!navigator.serviceWorker.controller;   /* alla prima apertura il service worker arriva a pagina aperta: non è una versione nuova */
   /* la versione nuova è entrata in uso (l'ha chiesto questa pagina, in un momento che non disturba): la pagina si ricarica */
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if(servita && !paginaInUscita) location.reload(); servita = true; });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if(servita && !paginaInUscita){ if(occupata() && !AGG.lavoro) ricaricaInAttesa = true; else location.reload(); }
+    servita = true; });
   document.addEventListener('visibilitychange', passaAllaVersioneNuova);
   fetch('emergenza.json', {cache:'no-store', credentials:'omit'}).then(r => r.ok ? r.json() : null).then(j => {
     if(!j || !Array.isArray(j.scarta)) return;
