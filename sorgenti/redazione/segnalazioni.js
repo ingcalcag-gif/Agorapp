@@ -55,10 +55,17 @@ async function caricaSg(){
   if(SG.lavoro) return;
   SG.lavoro = true; SG.errore = ''; disegnaFoglio();
   try{
-    const r = await chiediSg({operazione:'segnalazioni'}), lista = [];
-    for(const x of r.segnalazioni || []){
-      let s = null; try{ s = await MODULI.segnalazione.apri(x.busta, CHIAVI.segretoSegnalazione); }catch(e){ s = null; }
-      lista.push({nome:x.nome, arrivo:x.arrivo, s});
+    /* a pagine (15/12/2026): lo sportello ne legge poche per richiesta (sportelli/viaggi.js) e dice se ne restano
+       («altre», con «seguito», l'ultima guardata) */
+    const lista = []; let dopo;
+    for(let giri = 0; giri < 200; giri++){
+      const r = await chiediSg(Object.assign({operazione:'segnalazioni'}, dopo ? {dopo} : {}));
+      for(const x of r.segnalazioni || []){
+        let s = null; try{ s = await MODULI.segnalazione.apri(x.busta, CHIAVI.segretoSegnalazione); }catch(e){ s = null; }
+        lista.push({nome:x.nome, arrivo:x.arrivo, s});
+      }
+      if(!r.altre || !r.seguito || r.seguito===dopo) break;
+      dopo = r.seguito;
     }
     SG.lista = lista;
   }catch(e){

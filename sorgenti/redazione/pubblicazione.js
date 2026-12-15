@@ -13,7 +13,7 @@
    Testi come testo (T-024): titoli, luoghi, nomi dei dispositivi e risposte dello sportello vengono da fuori e
    entrano nella pagina solo con esc(). */
 const PB = {stato:null, prova:null, carico:false, lavoro:false, errore:'', msg:'', sel:null, ritiro:null, svuota:false,
-  copie:null, scelte:[], confronto:null, ripr:null, fonte:null, togliPrep:null};
+  copie:null, scelte:[], confronto:null, ripr:null, fonte:null, togliPrep:null, sistema:null, attesa:false};
 const MOTIVI_RITIRO = {annullato:'Annullato', errore:'Errore non verificabile in tempo', esclusione:'Esclusione (X)', richiesta:'Richiesta (R)', segnalazione:'Segnalazione (S)', ordine:'Ordine di un’autorità (A)'};
 const oraPb = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(dloc(), {hour:'2-digit', minute:'2-digit'}); };
 const quandoPb = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(dloc(), {day:'numeric', month:'long', year:'numeric'})+', '+oraPb(iso); };
@@ -38,7 +38,13 @@ function errorePb(e){
     nascosto:() => tr('Lo sportello ha rifiutato l’evento nascosto: il file cifrato non è nella forma attesa, oppure un evento nascosto e uno pubblico hanno lo stesso identificativo.'),
     illeggibile:() => tr('Lo sportello non riesce a leggere un suo file riservato ({f}) e si è fermato senza scrivere nulla. Finché il file non è rimesso a posto lo sportello non pubblica.',{f:c.file||''}),
     rete:() => tr('Lo sportello non risponde: controlla la connessione e riprova.'),
-    assente:() => tr('Su questo indirizzo non c’è uno sportello a cui consegnare i pacchetti.')
+    assente:() => tr('Su questo indirizzo non c’è uno sportello a cui consegnare i pacchetti.'),
+    /* 15/12/2026: la sistemazione dei file pubblici a passi, e i pacchetti troppo grandi */
+    allineamento:() => tr('La sistemazione dei file pubblici non va avanti. Aspetta qualche minuto e riprova; se si ripete, avvisa il Responsabile infrastruttura.'),
+    sistemazione:() => tr('Lo sportello ha registrato l’operazione, ma i file pubblici non sono ancora tutti a posto: la mappa mostra ancora la pubblicazione di prima. Apri «Pubblicazione» e tocca «Finisci la sistemazione».'),
+    ricostruzione:() => tr('Nello sportello è in corso il ripristino di una copia di sicurezza: finché non è finito non si pubblica.'),
+    occupato:() => tr('Lo sportello sta ancora finendo un’altra pubblicazione, e ne fa una alla volta. Aspetta mezzo minuto e riprova.'),
+    lungo:() => tr('Troppi eventi in un solo pacchetto: lo sportello non lo leggerebbe. Pubblicane meno per volta.')
   };
   return (T[e && e.motivo] || (() => tr('Non è riuscito: riprova.')))();
 }
@@ -53,14 +59,43 @@ function aggiornaPb(){
   /* allo sportello di prova che non conosce ancora le chiavi di questo dispositivo (per esempio appena svuotato) l'elenco
      non si chiede: risponderebbe con un rifiuto in rosso, mentre il riquadro lo dice già, con «Consegna le chiavi» */
   const nonAmmesso = () => SPORTELLO.diProva() && PB.prova && PB.prova.chiavi && !PB.prova.ammesso && !PB.prova.revocato;
-  return prova.then(() => nonAmmesso() ? (PB.stato = null) : SPORTELLO.chiedi({operazione:'stato'}).then(s => { PB.stato = s; PB.errore = ''; }, e => { PB.stato = null; PB.errore = errorePb(e); }))
+  return prova.then(() => nonAmmesso() ? (PB.stato = null) : SPORTELLO.chiedi({operazione:'stato'}).then(s => { PB.stato = s; PB.errore = ''; if(!s.allineamento && PB.sistema && !PB.sistema.lavoro) PB.sistema = null; }, e => { PB.stato = null; PB.errore = errorePb(e); }))
     .then(() => { PB.carico = false; ridisegnaPb(); if(SPORTELLO.diProva()) riapriArchivio(); return PB.stato ? nrDecifra(nrVoci(PB.stato)).then(ridisegnaPb) : null; });
 }
-/* manda un pacchetto che scrive; poi rilegge l'elenco e torna alla schermata «Pubblicazione» */
+/* La sistemazione dei file pubblici (15/12/2026, T-065; sportello-prova.js, «allinea»). Dopo una risposta r dello
+   sportello che dice «allineato: false», chiede «allinea» finché i file pubblici non sono a posto, e intanto mostra
+   quanti file restano. → true se sono a posto. Se si ferma, PB.sistema tiene la frase: la mostra il riquadro di
+   «Pubblicazione», con il tasto per riprendere. */
+async function sistemaPb(r){
+  if(!r || r.allineato!==false){ PB.sistema = null; return true; }
+  PB.sistema = {lavoro:true, restano:r.restano, errore:''}; ridisegnaPb();
+  try{ await SPORTELLO.allinea(n => { PB.sistema = {lavoro:true, restano:n, errore:''}; ridisegnaPb(); }); PB.sistema = null; return true; }
+  catch(e){ PB.sistema = {lavoro:false, restano:null, errore:errorePb(e)}; return false; }
+}
+/* il riquadro che dice che i file pubblici non sono ancora quelli dell'ultima operazione registrata */
+function sistemaHtml(){
+  const S = PB.sistema, a = PB.stato && PB.stato.allineamento;
+  if((S && S.lavoro) || !(a || (S && S.errore))) return '';
+  return `<div class="red-riquadro" role="alert"><b>${tr('I file pubblici non sono ancora tutti a posto')}</b>
+    <span class="meta">${a && a.quando ? tr('L’ultima operazione ({q}) è registrata nello sportello, ma sulla mappa non è ancora arrivata per intero.',{q:esc(quandoPb(a.quando))}) : tr('L’ultima operazione è registrata nello sportello, ma sulla mappa non è ancora arrivata per intero.')} ${tr('Finché la sistemazione non finisce, la mappa mostra la pubblicazione di prima: un evento appena ritirato o sospeso può essere ancora visibile.')}</span>
+    ${S && S.errore ? `<span class="meta" style="color:var(--testo)">${esc(S.errore)}</span>` : ''}
+    <div class="tasti"><button class="tasto pri" data-az="pb-sistema" ${PB.lavoro ? 'disabled' : ''}>${tr('Finisci la sistemazione')}</button></div></div>`;
+}
+/* manda un pacchetto che scrive; poi rilegge l'elenco e torna alla schermata «Pubblicazione». Quando lo sportello ha
+   registrato l'operazione, ciò che l'app deve ricordare si salva subito (fatto(r)); la frase di riuscita si mostra
+   soltanto quando anche i file pubblici sono a posto. */
 function scriviPb(contenuto, fatto, torna){
   if(PB.lavoro) return Promise.resolve(false);
   PB.lavoro = true; PB.errore = ''; PB.msg = ''; ridisegnaPb();
-  return SPORTELLO.chiedi(contenuto).then(r => { PB.lavoro = false; PB.msg = fatto(r); PB.sel = null; PB.ritiro = null; st.foglio = torna || 'pubblica'; return aggiornaPb().then(() => true); },
+  return SPORTELLO.chiedi(contenuto).then(async r => {
+    let riuscita = '', aPosto = false;
+    try{
+      riuscita = fatto(r);
+      PB.sel = null; PB.ritiro = null; st.foglio = torna || 'pubblica';
+      aPosto = await sistemaPb(r);
+    }finally{ PB.lavoro = false; }
+    PB.msg = aPosto ? riuscita : tr('Lo sportello ha registrato l’operazione alle {o}.',{o:oraPb(r.quando)});
+    return aggiornaPb().then(() => true); },
     e => { PB.lavoro = false; PB.errore = errorePb(e); ridisegnaPb(); return false; });
 }
 /* un evento dell'elenco: pubblico, oppure nascosto (T-045: ev c'è solo se questo dispositivo ne ha la password) */
@@ -76,7 +111,11 @@ function nascostiPbHtml(s){
       : `<button class="menu-r" data-pbev="${esc(x.id)}">${icoCal()}<div><span class="t">${tr('Evento nascosto')}</span><span class="meta">${tr('La password non è su questo dispositivo')} · ${tr('esce dall’archivio dopo il {g}',{g:esc(x.giorno)})}${sos?' · '+tr('sospeso'):''}</span></div>${freccia}</button>`; }).join('')}</div>`;
 }
 const rigaEvPb = (ev, attr, nota) => `<button class="menu-r" ${attr}="${esc(ev.id)}">${icoCal()}<div><span class="t">${esc(ev.titolo)}</span><span class="meta">${esc(quandoEv(ev))} · ${esc(ev.luogo)}${nota?' · '+esc(nota):''}</span></div>${freccia}</button>`;
-const statoPb = () => `${PB.errore?`<p class="err" role="alert">${esc(PB.errore)}</p>`:''}${PB.msg?`<p class="meta" role="status" style="color:var(--testo)">${esc(PB.msg)}</p>`:''}${PB.lavoro?`<p class="caricamento">${tr('Firmo e consegno allo sportello…')}</p>`:''}`;
+const lavoroPb = () => { const S = PB.sistema;
+  return PB.attesa ? tr('Lo sportello sta finendo un’altra pubblicazione, e ne fa una alla volta: aspetto qualche secondo e riprovo…')
+    : S && S.lavoro ? (S.restano==null ? tr('Sistemo i file pubblici…') : tr('Sistemo i file pubblici: restano {n} file…',{n:S.restano})) : tr('Firmo e consegno allo sportello…'); };
+SPORTELLO.seAspetta(si => { PB.attesa = si; ridisegnaPb(); });
+const statoPb = () => `${PB.errore?`<p class="err" role="alert">${esc(PB.errore)}</p>`:''}${PB.msg?`<p class="meta" role="status" style="color:var(--testo)">${esc(PB.msg)}</p>`:''}${PB.lavoro?`<p class="caricamento" role="status">${esc(lavoroPb())}</p>`:''}`;
 
 function fPubblica(){
   const s = PB.stato, P = PB.prova, diProva = SPORTELLO.diProva();
@@ -94,7 +133,7 @@ function fPubblica(){
       ${s.sospesi.length ? `<p class="etich">${tr('Sospesi')} · ${s.sospesi.length}</p><div class="menu-lista">${s.sospesi.map(ev => rigaEvPb(ev, 'data-pbev', tr('fuori dalla mappa'))).join('')}</div>` : ''}
       ${nascostiPbHtml(s)}
       <p class="meta">${s.aggiornato ? tr('Ultima pubblicazione: {q}.',{q:esc(quandoPb(s.aggiornato))}) : tr('Non è ancora stato pubblicato nulla.')} ${tr('Gli eventi finiti da più di tre ore escono da soli.')}</p>`;
-  const corpo = `${prova}${nrFattoHtml()}${statoPb()}
+  const corpo = `${prova}${sistemaHtml()}${nrFattoHtml()}${statoPb()}
     <div class="tasti"><button class="tasto pri" data-az="pb-nuovo">${tr('Nuovo evento')}</button><button class="tasto sec" data-az="ix-file">${tr('Importa da Excel')}</button><button class="tasto sec" data-az="pb-registro">${tr('Registro delle fonti')}</button><button class="tasto sec" data-az="pb-storico">${tr('Storico delle pubblicazioni')}</button></div>
     <p class="meta"><button class="link" style="min-height:32px" data-az="pb-calendari">${tr('Importa un calendario aperto di un Comune')}</button>${IX.stato ? ' · <button class="link" style="min-height:32px" data-az="ix-torna">'+tr('Torna all’importazione in corso')+'</button>' : ''}</p>
     ${preparatiHtml()}
@@ -319,7 +358,9 @@ function azionePubblica(az, t){
     case 'pb-nuovo': PB.errore = ''; PB.msg = ''; apriEventoForm(null, 'pubblica'); break;
     case 'a-pubblica': pubblicaForm(); break;
     case 'pb-consegna': esito(prova.consegnaChiavi(), () => tr('Chiavi consegnate: lo sportello di prova ora accetta la firma di questo dispositivo.')); break;
-    case 'pb-venti': esito(prova.eventiDelRepository().then(ev => SPORTELLO.chiedi({operazione:'scrivi', pubblica:ev})), r => tr('Portati {n} eventi inventati, pubblicati alle {o}.',{n:r.riepilogo.pubblicati.length+r.riepilogo.corretti.length, o:oraPb(r.quando)})); break;
+    case 'pb-sistema': if(PB.lavoro) break; PB.lavoro = true; PB.errore = ''; PB.msg = ''; ridisegnaPb();
+      sistemaPb({allineato:false, restano:null}).then(ok => { PB.lavoro = false; if(ok) PB.msg = tr('I file pubblici sono a posto: la mappa mostra l’ultima pubblicazione.'); return aggiornaPb(); }); break;
+    case 'pb-venti': esito(prova.eventiDelRepository().then(ev => SPORTELLO.chiedi({operazione:'scrivi', pubblica:ev})).then(r => SPORTELLO.finisci(r).then(() => r)), r => tr('Portati {n} eventi inventati, pubblicati alle {o}.',{n:r.riepilogo.pubblicati.length+r.riepilogo.corretti.length, o:oraPb(r.quando)})); break;
     case 'pb-falsa': esito(prova.firmaSbagliata().then(r => r), r => r.stato===200 ? tr('Attenzione: lo sportello ha accettato un pacchetto con la firma sbagliata.') : r.corpo.motivo==='fermo' ? tr('Rifiutato: troppe firme sbagliate, lo sportello non risponde a questo dispositivo fino alle {o}.',{o:oraPb(r.corpo.fino)}) : tr('Rifiutato dallo sportello (motivo: {m}). Dopo cinque firme sbagliate in un quarto d’ora smette di rispondere a questo dispositivo per quindici minuti.',{m:r.corpo.motivo})); break;
     case 'pb-svuota': if(!PB.svuota){ PB.svuota = true; disegnaFoglio(); break; } PB.svuota = false; PB.stato = null; esito(prova.svuota(), () => tr('Sportello di prova svuotato.')); break;
     case 'pb-correggi': if(x && x.ev){ PB.errore = ''; PB.msg = ''; apriEventoForm(x.ev, 'pubblica', x.nascosto ? {pw:NR.chiari.get(PB.sel).pw} : null); } break;

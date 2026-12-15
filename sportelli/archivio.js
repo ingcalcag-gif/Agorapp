@@ -36,16 +36,17 @@
    altri sportelli. Chi la avvolge le dà deposito {leggi, scrivi, togli, elenca}, ora, cripto, pacchetto, file (il
    modulo dei file cifrati) e nome (il nome del servizio, con cui cominciano i nomi dei registri).
 
-   Nel browser si trova in window.AGR_MODULI.archivioSportello (dopo pacchetto.js e file-cifrati.js); in Node con
-   require(). */
+   Nel browser si trova in window.AGR_MODULI.archivioSportello (dopo pacchetto.js, file-cifrati.js e
+   sportelli/viaggi.js); in Node con require(). */
 (function (radice, fabbrica) {
   const nodo = typeof module === 'object' && module.exports && typeof require === 'function';
-  const M = nodo ? { pacchetto: require('../sorgenti/moduli/pacchetto.js'), file: require('../sorgenti/moduli/file-cifrati.js') } : (radice.AGR_MODULI || {});
-  const m = fabbrica(M.pacchetto, M.file || M.fileCifrati, radice);
+  const M = nodo ? { pacchetto: require('../sorgenti/moduli/pacchetto.js'), file: require('../sorgenti/moduli/file-cifrati.js'), viaggi: require('./viaggi.js') } : (radice.AGR_MODULI || {});
+  const m = fabbrica(M.pacchetto, M.file || M.fileCifrati, M.viaggi, radice);
   if (nodo) module.exports = m;
   else (radice.AGR_MODULI = radice.AGR_MODULI || {}).archivioSportello = m;
-})(typeof self !== 'undefined' ? self : this, function (P0, F0, radice) {
+})(typeof self !== 'undefined' ? self : this, function (P0, F0, V, radice) {
   'use strict';
+  if (!V) throw new Error('sportello dell\'archivio: serve prima viaggi.js');
 
   const VERSIONE = 1;
   const LIMITI = { dimensione: 10 * 1024 * 1024, numero: 1000 };   // decisione del 27/11/2026, n. 5
@@ -96,10 +97,13 @@
   const esadecimale = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 
   function crea(o) {
-    const dep = o.deposito, ora = o.ora || (() => Date.now()), P = o.pacchetto || P0, FC = o.file || F0, servizio = String(o.nome || '');
+    const ora = o.ora || (() => Date.now()), P = o.pacchetto || P0, FC = o.file || F0, servizio = String(o.nome || '');
     const cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
     const L = Object.assign({}, LIMITI, o.limiti || {});
-    if (!dep || !P || !FC || !servizio) throw new Error('sportello dell\'archivio: mancano deposito, pacchetto, modulo dei file o nome');
+    if (!o.deposito || !P || !FC || !servizio) throw new Error('sportello dell\'archivio: mancano deposito, pacchetto, modulo dei file o nome');
+    /* il deposito con i viaggi contati (sportelli/viaggi.js, 15/12/2026): scaricare le buste del registro costa un viaggio
+       per busta, e una richiesta ne ha pochi */
+    const conto = V.conta(o.deposito, o.tetto), dep = conto.deposito, liberi = conto.liberi;
     const MAX_RICHIESTA = P.MAX_CARATTERI + Math.ceil(L.dimensione * 4 / 3) + 1000;
     /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
        dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
@@ -153,12 +157,19 @@
           if (c.dopo !== undefined && (typeof c.dopo !== 'string' || !NOME_COPIA.test(c.dopo))) throw rifiuto('forma');
           const tutte = await buste(), via = tutte.filter(n => !c.dopo || n > c.dopo), fuori = [];
           let n = 0;
+          /* a pagine di al più tre milioni di caratteri e di tante buste quanti viaggi restano a questa richiesta
+             (15/12/2026); «seguito» è l'ultima busta guardata, da rimandare come «dopo» */
+          let seguito = null, altre = false;
           for (const nome of via) {
-            const testo = await dep.leggi(RIGHE + nome + '.json'); if (testo == null) continue;
-            if (fuori.length && n + testo.length > MAX_PAGINA) break;
-            fuori.push({ nome, testo }); n += testo.length;
+            if (seguito !== null && liberi() < 1) { altre = true; break; }
+            const testo = await dep.leggi(RIGHE + nome + '.json');
+            if (testo != null) {
+              if (fuori.length && n + testo.length > MAX_PAGINA) { altre = true; break; }
+              fuori.push({ nome, testo }); n += testo.length;
+            }
+            seguito = nome;
           }
-          return { buste: fuori, altre: fuori.length < via.length };
+          return { buste: fuori, altre, seguito: altre ? seguito : null };
         }
         if (!tipoNome(c.nome, servizio) || !(await elenco()).file[c.nome]) throw rifiuto('manca');
         const x = await leggiJson(F.file + c.nome + '.json', null);
@@ -182,6 +193,7 @@
 
     /* ---------- La porta: una richiesta alla volta ---------- */
     async function tratta(testo) {
+      conto.azzera();   // il conto dei viaggi nell'archiviazione riparte a ogni richiesta
       const t = ora();
       if (typeof testo !== 'string' || testo.length > MAX_RICHIESTA) return no(400, 'forma');
       let r; try { r = JSON.parse(testo); } catch (e) { return no(400, 'forma'); }

@@ -31,18 +31,18 @@
    (decisione del 25/11/2026: soltanto il giorno, non l'ora) e il file illeggibile, che scrive in pubblico/nascosti/
    con l'impronta come nome. Due eventi nascosti non possono avere la stessa impronta, cioè la stessa password.
 
-   Nel browser si trova in window.AGR_MODULI.sportello (dopo eventi.js, nascosti.js, quadranti.js e pacchetto.js); in
-   Node con require(). */
+   Nel browser si trova in window.AGR_MODULI.sportello (dopo eventi.js, nascosti.js, quadranti.js, pacchetto.js e
+   sportelli/viaggi.js); in Node con require(). */
 (function (radice, fabbrica) {
   const nodo = typeof module === 'object' && module.exports && typeof require === 'function';
   const M = nodo ? { eventi: require('../sorgenti/moduli/eventi.js'), quadranti: require('../sorgenti/moduli/quadranti.js'), pacchetto: require('../sorgenti/moduli/pacchetto.js'),
-    nascosti: require('../sorgenti/moduli/nascosti.js') } : (radice.AGR_MODULI || {});
-  const m = fabbrica(M.eventi, M.quadranti, M.pacchetto, M.nascosti, radice);
+    nascosti: require('../sorgenti/moduli/nascosti.js'), viaggi: require('./viaggi.js') } : (radice.AGR_MODULI || {});
+  const m = fabbrica(M.eventi, M.quadranti, M.pacchetto, M.nascosti, M.viaggi, radice);
   if (nodo) module.exports = m;
   else (radice.AGR_MODULI = radice.AGR_MODULI || {}).sportello = m;
-})(typeof self !== 'undefined' ? self : this, function (E, Q, P, N, radice) {
+})(typeof self !== 'undefined' ? self : this, function (E, Q, P, N, V, radice) {
   'use strict';
-  if (!E || !Q || !P || !N) throw new Error('sportello: servono prima eventi.js, nascosti.js, quadranti.js e pacchetto.js');
+  if (!E || !Q || !P || !N || !V) throw new Error('sportello: servono prima eventi.js, nascosti.js, quadranti.js, pacchetto.js e viaggi.js');
 
   const VERSIONE = 1;
   const TENTATIVI = 5;                    // firme sbagliate, a nome dello stesso dispositivo…
@@ -54,7 +54,23 @@
   const MOTIVI = ['annullato', 'errore', 'esclusione', 'richiesta', 'segnalazione', 'ordine'];
   const PUB = 'pubblico/', RIS = 'riservato/', NASC = PUB + 'nascosti/';
   const F = { chiavi: RIS + 'chiavi.json', stato: RIS + 'stato.json', visti: RIS + 'visti.json', tentativi: RIS + 'tentativi.json',
-    elenco: RIS + 'storico/elenco.json', copie: RIS + 'storico/copie/', codici: RIS + 'registro/codici.json', righe: RIS + 'registro/righe/' };
+    elenco: RIS + 'storico/elenco.json', copie: RIS + 'storico/copie/', codici: RIS + 'registro/codici.json', righe: RIS + 'registro/righe/',
+    allinea: RIS + 'allineamento.json' };
+  /* I viaggi nell'archiviazione (15/12/2026, T-065; sportelli/viaggi.js). Bunny ammette al più 50 richieste verso
+     l'esterno per ogni richiesta ricevuta da uno script: lo sportello tiene il conto dei viaggi che fa per ogni
+     pacchetto e non comincia un lavoro che non potrebbe finire. Una pubblicazione ha una parte fissa (i file riservati:
+     meno di venti viaggi) e una parte che dipende da quanti file pubblici cambiano: questa si fa a passi, e ciò che una
+     richiesta non riesce a fare resta scritto in un segno, riservato/allineamento.json, e lo finisce la richiesta
+     seguente («allinea»). Le letture lunghe (registro, copia di sicurezza) si fermano quando i viaggi finiscono e dicono
+     da dove riprendere. MAX_FILE_PARTE: quanti file può portare una parte di «ricostruisci» (un viaggio per file). */
+  const MAX_FILE_PARTE = 25;
+  /* Una pubblicazione alla volta. Con l'allineamento a passi una pubblicazione può durare più richieste: se intanto ne
+     arrivasse un'altra, da un altro dispositivo, le due lavorerebbero insieme agli stessi file pubblici con due elenchi
+     diversi, e una potrebbe togliere i file che l'altra ha appena scritto. Per questo il segno porta l'ora dell'ultimo
+     passo: finché è fresco (meno di OCCUPATO_MS), «scrivi» e «ripristina» sono rifiutati con il motivo «occupato» e con
+     i secondi da aspettare, senza scrivere nulla. Un segno più vecchio è di un allineamento interrotto: la
+     pubblicazione nuova entra e lo porta a termine con il suo elenco. */
+  const OCCUPATO_MS = 20000;
   /* Il registro delle fonti (cap. 22; T-041, T-043): con una pubblicazione può arrivare, nello stesso pacchetto firmato,
      la busta cifrata con le sue righe. Lo sportello non la sa aprire (la chiave del registro sta solo sui dispositivi
      della Redazione): ne controlla la forma, la conserva in riservato/registro/righe/ accanto alla copia datata e dà a
@@ -68,7 +84,7 @@
   const TIPO_BUSTA = 'registro-fonti-redazione', TIPO_RIGHE = 'registro-righe', MAX_BUSTA = 1500000;
   const TIPO_COPIA = 'copia-pubblicazione', TIPO_PUBBLICHE = 'chiavi-pubbliche-redazione', TIPO_REVOCA = 'revoca-chiave-redazione';
   const NOME_COPIA = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8}$/;
-  const MAX_BUSTE = 500, MAX_COPIE_LETTE = 2000, MAX_F = 99999;
+  const MAX_BUSTE = 500, MAX_F = 99999;
   /* La copia di sicurezza degli eventi fuori da Bunny (T-054; § 2.4, «Lo storico e le copie di sicurezza»; decisioni del
      27/11/2026, nn. 6 e 8). «immagine» legge, a pagine, i file riservati che la copia deve contenere: l'elenco degli
      eventi (stato.json), lo storico (elenco e copie datate) e il registro delle fonti (codici F e buste); non le chiavi
@@ -93,10 +109,11 @@
   const corto = x => (typeof x === 'string' ? x : String(x)).slice(0, 40);
 
   function crea(o) {
-    const dep = o.deposito, ora = o.ora || (() => Date.now()), cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
+    const ora = o.ora || (() => Date.now()), cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
     const regioni = o.regioni || [], opzEv = o.vocabolario ? { vocabolario: o.vocabolario } : undefined;
     const pagina = o.pagina || MAX_PAGINA;   // i caratteri di una pagina di «immagine» (nelle prove, più piccola)
-    if (!dep) throw new Error('sportello: manca il deposito');
+    /* il deposito con i viaggi contati (sportelli/viaggi.js); o.tetto: il limite di chi fa girare lo sportello */
+    const conto = V.conta(o.deposito, o.tetto), dep = conto.deposito, liberi = conto.liberi;
 
     /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
        dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
@@ -165,15 +182,18 @@
        l'indice, e si tolgono subito tutti quelli che l'indice nuovo non nomina: un evento ritirato o sospeso non deve
        restare leggibile in un file vecchio. Il telefono che ha ancora l'indice di prima e non trova più un file
        richiede l'indice (sorgenti/moduli/archivio.js). */
-    async function pubblica(p, t, operazione, riepilogo, eventi, sospesi, registro, nascosti, nascostiSospesi) {
+    async function pubblica(p, t, operazione, riepilogo, eventi, sospesi, registro, nascosti, nascostiSospesi, posto, toccati, tieni) {
       nascosti = nascosti || []; nascostiSospesi = nascostiSospesi || [];
+      /* se un evento non si può scrivere nei quadranti, ci si ferma qui, prima di scrivere qualunque cosa */
       const { file } = Q.costruisci(eventi, Object.assign({ adesso: t, regioni }, opzEv || {}));
       const quando = iso(t), nome = quando.replace(/[:.]/g, '-') + '-' + p.numero.slice(0, 8);
-      /* Prima di scrivere qualunque cosa si guarda che cosa c'è nello spazio degli eventi (15/12/2026): gli elenchi servono
-         comunque, e così uno spazio degli eventi che respinge lo sportello (password o nome sbagliati) ferma la
-         pubblicazione quando nulla è ancora stato scritto. Prima l'elenco riservato, la copia datata e il codice F erano già
-         scritti quando lo sportello toccava per la prima volta lo spazio degli eventi. */
-      const presenti = await dep.elenca(PUB + 'quadranti/'), nascPresenti = await dep.elenca(NASC);
+      /* I file nascosti da riscrivere comunque: quelli che questo pacchetto ha portato, più quelli che una pubblicazione
+         precedente non aveva finito di riscrivere (tutti, se il segno di prima era rovinato). */
+      const m = posto.marca, ci = new Set(nascosti.map(x => x.impronta));
+      const riscrivi = m && m.tutti ? [...ci] : [...new Set((m ? m.riscrivi : []).concat(toccati || []))].filter(i => ci.has(i));
+      /* Il segno si lascia prima di tutto: se questa richiesta si interrompe in un punto qualunque, resta scritto che i
+         file pubblici possono non essere quelli dell'elenco riservato, e «allinea» li rimette a posto. */
+      await scriviJson(F.allinea, { v: VERSIONE, quando, copia: nome, indice: false, riscrivi, passo: quando });
       await scriviJson(F.stato, { v: VERSIONE, aggiornato: quando, eventi, sospesi, nascosti, nascostiSospesi });
       if (registro) {
         await scriviJson(F.codici, registro.tutti);
@@ -185,17 +205,86 @@
       elenco.push({ nome, quando, dispositivo: p.dispositivo, operazione, riepilogo: conti, eventi: eventi.length, sospesi: sospesi.length, nascosti: nascosti.length, nascostiSospesi: nascostiSospesi.length });
       await scriviJson(F.elenco, elenco);
 
-      for (const [f, testo] of Object.entries(file)) if (f !== 'indice.json' && !presenti.includes(PUB + f)) await dep.scrivi(PUB + f, testo);
-      await dep.scrivi(PUB + 'indice.json', file['indice.json']);
-      for (const f of presenti) if (!(f.slice(PUB.length) in file)) await dep.togli(f);
-      /* Gli eventi nascosti: un file per evento, con l'impronta come nome. Il nome non cambia con una correzione (la
-         password resta la stessa, decisione del 25/11/2026): il file si riscrive solo se è cambiato, e la rete di consegna
-         va aggiornata anche per lui. I file degli eventi sospesi, ritirati o usciti si tolgono subito. */
-      const voluti = new Map(nascosti.map(x => [NASC + x.impronta + '.json', JSON.stringify(x.file)])), cambiati = [];
-      for (const [f, testo] of voluti) if ((await dep.leggi(f)) !== testo) { await dep.scrivi(f, testo); cambiati.push(f.slice(PUB.length)); }
-      for (const f of nascPresenti) if (!voluti.has(f)) { await dep.togli(f); cambiati.push(f.slice(PUB.length)); }
-      if (o.svuota) { try { await o.svuota(['indice.json'].concat(cambiati)); } catch (e) { /* la rete di consegna si aggiorna da sé alla scadenza */ } }
-      return Object.assign({ quando, copia: nome, eventi: eventi.length, sospesi: sospesi.length, nascosti: nascosti.length, nascostiSospesi: nascostiSospesi.length, riepilogo }, registro ? { registro: { codici: registro.codici } } : {});
+      /* Ciò che è riservato è scritto: ora i file pubblici, per quanti viaggi restano a questa richiesta. */
+      const a = await allineaPubblico({ file, nascosti, quando, copia: nome, presenti: posto.presenti, nascPresenti: posto.nascPresenti, indice: false, riscrivi, tieni });
+      return Object.assign({ quando, copia: nome, eventi: eventi.length, sospesi: sospesi.length, nascosti: nascosti.length, nascostiSospesi: nascostiSospesi.length, riepilogo, allineato: a.allineato, restano: a.restano },
+        registro ? { registro: { codici: registro.codici } } : {});
+    }
+
+    /* ---------- I file pubblici, a passi (15/12/2026, T-065) ----------
+       Portare una pubblicazione nei file pubblici costa un viaggio per ogni file da scrivere o da togliere, e i file che
+       cambiano non dipendono soltanto da ciò che si pubblica: a ogni pubblicazione cambiano anche i quadranti da cui un
+       evento è uscito perché è finito. Con eventi in molte zone d'Italia, la prima pubblicazione del mattino può dover
+       riscrivere decine di quadranti: più viaggi di quanti Bunny ne conceda a una richiesta (misura del 14/12/2026:
+       quaranta quadranti, novantuno viaggi). Rifiutare il pacchetto che «non ci sta» non basterebbe: non ci starebbe
+       nemmeno il successivo, e la Redazione non potrebbe più pubblicare nulla. Per questo i file pubblici si
+       allineano a passi:
+
+       1. prima di scrivere qualunque cosa lo sportello lascia un segno, riservato/allineamento.json: finché c'è, i file
+          pubblici possono non essere ancora quelli dell'elenco riservato;
+       2. lavora in un ordine che non mostra mai uno stato a metà e toglie per primo ciò che non deve restare leggibile:
+          via i file nascosti che non devono più esserci; scritti i file nascosti nuovi o corretti; scritti i quadranti
+          nuovi (hanno la versione nel nome: quelli di prima restano al loro posto, e i telefoni continuano a leggerli);
+          poi l'indice, che è il momento in cui i telefoni passano tutti insieme alla pubblicazione nuova; infine via i
+          quadranti di prima, che l'indice nuovo non nomina più;
+       3. si ferma quando ai viaggi di questa richiesta ne resta uno solo, che serve a chiudere: se ha finito toglie il
+          segno, altrimenti lo riscrive con ciò che manca, e risponde quanti file restano («allineato», «restano»);
+       4. il resto lo fa la richiesta firmata «allinea», quante volte serve: ricalcola dall'elenco riservato che cosa deve
+          esserci, guarda che cosa c'è e continua. Ripeterla non fa danni; una pubblicazione nuova riparte dal suo elenco.
+
+       Finché l'indice nuovo non è scritto i telefoni vedono per intero la pubblicazione di prima: un evento ritirato o
+       sospeso esce dalla mappa con l'indice nuovo, e il suo quadrante di prima si toglie subito dopo. Per questo chi
+       ritira o sospende deve vedere se l'allineamento è finito (l'app della redazione lo aspetta e lo dice).
+       I file nascosti hanno come nome l'impronta della password, che con una correzione non cambia: dal nome non si
+       vede se il contenuto è quello giusto. Prima lo sportello li rileggeva tutti a ogni pubblicazione, un viaggio per
+       ogni evento nascosto in archivio. Ora si scrivono quelli che mancano e quelli «da riscrivere»: i file portati dal
+       pacchetto (un file mandato si scrive sempre, anche se uguale: così ripetere una correzione rimedia a una scrittura
+       interrotta) e quelli rimasti nel segno. */
+    const improntaDelFile = f => f.slice(NASC.length, -'.json'.length);
+    async function leggiMarcaAllinea() {
+      const t = await dep.leggi(F.allinea); if (t == null) return null;
+      let m = null; try { m = JSON.parse(t); } catch (e) { m = null; }
+      const buona = !!m && typeof m === 'object' && !Array.isArray(m) && Array.isArray(m.riscrivi) && m.riscrivi.every(x => typeof x === 'string' && N.IMPRONTA.test(x));
+      /* un segno rovinato non ferma lo sportello: vale come «tutti i file nascosti sono da riscrivere» */
+      return buona ? { quando: typeof m.quando === 'string' ? m.quando.slice(0, 40) : '', copia: typeof m.copia === 'string' ? m.copia.slice(0, 60) : '', riscrivi: m.riscrivi, indice: m.indice === true, tutti: false,
+        passo: typeof m.passo === 'string' && Number.isFinite(Date.parse(m.passo)) ? Date.parse(m.passo) : 0 }
+        : { quando: '', copia: '', riscrivi: [], indice: false, tutti: true, passo: 0 };
+    }
+    /* un'altra pubblicazione sta ancora arrivando nei file pubblici? (il segno è fresco) */
+    function occupato(m, t) {
+      if (m && m.passo && Math.abs(t - m.passo) < OCCUPATO_MS) throw rifiuto('occupato', { tra: Math.ceil((OCCUPATO_MS - Math.abs(t - m.passo)) / 1000) });
+    }
+    /* Prima di scrivere qualunque cosa si guarda che cosa c'è nello spazio degli eventi: gli elenchi servono comunque, e
+       così uno spazio degli eventi che respinge lo sportello (password o nome sbagliati) ferma la pubblicazione quando
+       nulla è ancora stato scritto. Si legge anche il segno di un allineamento non finito. */
+    async function sulPosto() {
+      return { presenti: await dep.elenca(PUB + 'quadranti/'), nascPresenti: await dep.elenca(NASC), marca: await leggiMarcaAllinea() };
+    }
+    /* x: file (indice e quadranti che devono esserci), nascosti (le voci che devono esserci), presenti e nascPresenti (ciò
+       che c'è), indice (l'indice di questa pubblicazione è già scritto), riscrivi (le impronte dei file nascosti da
+       riscrivere comunque), quando e copia (per il segno), tieni (viaggi da lasciare a chi chiama). Il segno c'è già. */
+    async function allineaPubblico(x) {
+      const file = x.file, presenti = new Set(x.presenti), nascPresenti = new Set(x.nascPresenti);
+      const voluti = new Map(x.nascosti.map(n => [NASC + n.impronta + '.json', JSON.stringify(n.file)]));
+      const forzati = new Set(x.riscrivi.map(i => NASC + i + '.json').filter(f => voluti.has(f)));
+      const L = { togliNasc: [...nascPresenti].filter(f => !voluti.has(f)).sort(), scriviNasc: [...voluti.keys()].filter(f => !nascPresenti.has(f) || forzati.has(f)).sort(),
+        scriviQuad: Object.keys(file).filter(f => f !== 'indice.json' && !presenti.has(PUB + f)).map(f => PUB + f).sort(), togliQuad: [...presenti].filter(f => !(f.slice(PUB.length) in file)).sort() };
+      let indice = !!x.indice;
+      const cambiati = [];
+      const segno = () => ({ v: VERSIONE, quando: x.quando, copia: x.copia, indice, riscrivi: L.scriviNasc.filter(f => forzati.has(f)).map(improntaDelFile), passo: iso(ora()) });
+      const daFare = () => L.togliNasc.length + L.scriviNasc.length + L.scriviQuad.length + (indice ? 0 : 1) + L.togliQuad.length;
+      /* un viaggio resta da parte per chiudere (togliere il segno, o riscriverlo), più quelli che servono a chi chiama */
+      const daParte = 1 + (x.tieni || 0), posso = () => liberi() > daParte;
+      const fai = async (lista, gesto) => { while (lista.length && posso()) { await gesto(lista[0]); lista.shift(); } };
+      await fai(L.togliNasc, async f => { await dep.togli(f); cambiati.push(f.slice(PUB.length)); });
+      await fai(L.scriviNasc, async f => { await dep.scrivi(f, voluti.get(f)); cambiati.push(f.slice(PUB.length)); });
+      await fai(L.scriviQuad, f => dep.scrivi(f, file[f.slice(PUB.length)]));
+      if (!L.togliNasc.length && !L.scriviNasc.length && !L.scriviQuad.length && !indice && posso()) { await dep.scrivi(PUB + 'indice.json', file['indice.json']); indice = true; cambiati.push('indice.json'); }
+      if (indice) await fai(L.togliQuad, f => dep.togli(f));
+      const restano = daFare();
+      if (restano) await scriviJson(F.allinea, segno()); else await dep.togli(F.allinea);
+      if (o.svuota && cambiati.length) { try { await o.svuota(cambiati); } catch (e) { /* la rete di consegna si aggiorna da sé alla scadenza */ } }
+      return { allineato: !restano, restano };
     }
     /* La busta del registro: solo la forma, senza aprirla. Ai codici: un codice F per ogni evento che ancora non ne ha
        uno (pubblicato, corretto o ritirato), lo stesso di prima per quelli che l'hanno già. */
@@ -230,6 +319,7 @@
         if (c.registro !== undefined && (!bustaValida(c.registro) || !(pub.length + nas.length + rit.length))) throw rifiuto('registro');
         if (c.registroDa !== undefined && (c.registro === undefined || !Number.isInteger(c.registroDa) || c.registroDa < 1 || c.registroDa > MAX_F)) throw rifiuto('registro');
         controllaEventi(pub); controllaNascosti(nas);
+        const posto = await sulPosto(); occupato(posto.marca, t);
         const s = await statoVivo(t), eventi = new Map(s.eventi.map(e => [e.id, e])), sospesi = new Map(s.sospesi.map(e => [e.id, e]));
         const nascosti = new Map(s.nascosti.map(x => [x.id, x])), nascSos = new Map(s.nascostiSospesi.map(x => [x.id, x]));
         const nascosto = id => nascosti.has(id) || nascSos.has(id), pubblico = id => eventi.has(id) || sospesi.has(id);
@@ -261,7 +351,7 @@
           r.ritirati.push(Object.assign({ id: x.id, motivo: x.motivo }, x.riferimento ? { riferimento: x.riferimento } : {}));
         }
         const reg = c.registro === undefined ? null : Object.assign(await codiciRegistro(r.pubblicati.concat(r.corretti, r.ritirati.map(x => x.id)), c.registroDa), { busta: c.registro });
-        return pubblica(p, t, 'scrivi', r, [...eventi.values()], [...sospesi.values()], reg, [...nascosti.values()], [...nascSos.values()]);
+        return pubblica(p, t, 'scrivi', r, [...eventi.values()], [...sospesi.values()], reg, [...nascosti.values()], [...nascSos.values()], posto, nas.map(x => x.impronta));
       },
       /* Ripristinare una copia dello storico: la Redazione la legge, ripete le rimozioni di nomi chieste dopo la sua
          data (§ 3.13, passo 4) e rimanda gli eventi firmati; l'elenco di prima viene sostituito. */
@@ -273,55 +363,93 @@
         if (doppio) throw rifiuto('nascosto', { id: corto(doppio.id) });
         /* gli eventi nascosti della copia tornano così come sono, cifrati: la Redazione può soltanto toglierli */
         const vivo = e => E.uscitaMs(e) > t, vivoN = x => N.vivo(x.giorno, t);
-        return pubblica(p, t, 'ripristina', { da: c.da }, ev.filter(vivo), sos.filter(vivo), null, nas.filter(vivoN), nsos.filter(vivoN));
+        /* i file nascosti della copia si riscrivono tutti: una correzione fatta dopo la copia ha lasciato, con lo stesso
+           nome, un contenuto diverso */
+        const posto = await sulPosto(); occupato(posto.marca, t);
+        return pubblica(p, t, 'ripristina', { da: c.da }, ev.filter(vivo), sos.filter(vivo), null, nas.filter(vivoN), nsos.filter(vivoN), posto, nas.map(x => x.impronta));
+      },
+      /* Finire di portare nei file pubblici l'ultima pubblicazione (15/12/2026): si riparte dall'elenco riservato, così
+         com'è stato scritto, e dall'ora di quella pubblicazione: i file che devono esserci sono gli stessi di allora.
+         Senza un segno non c'è nulla da fare. Se il segno è di una pubblicazione che non è arrivata a scrivere l'elenco
+         (si è interrotta subito), l'elenco è quello di prima, e l'indice si riscrive comunque. */
+      async allinea() {
+        const m = await leggiMarcaAllinea(); if (!m) return { allineato: true, restano: 0 };
+        const s = await leggiJson(F.stato, null) || {}, quando = typeof s.aggiornato === 'string' ? s.aggiornato : '', t0 = Date.parse(quando);
+        if (!Number.isFinite(t0)) { await dep.togli(F.allinea); return { allineato: true, restano: 0 }; }   // non è mai stato pubblicato nulla
+        const nascosti = s.nascosti || [], { file } = Q.costruisci(s.eventi || [], Object.assign({ adesso: t0, regioni }, opzEv || {}));
+        const sua = m.quando === quando;   // il segno è della pubblicazione che ha scritto questo elenco
+        const a = await allineaPubblico({ file, nascosti, quando, copia: sua ? m.copia : '', presenti: await dep.elenca(PUB + 'quadranti/'), nascPresenti: await dep.elenca(NASC),
+          indice: sua && m.indice, riscrivi: m.tutti ? nascosti.map(x => x.impronta) : m.riscrivi });
+        return Object.assign({ quando }, a);
       },
       /* Letture riservate alla Redazione: anche queste chiedono la firma. */
-      async stato(c, p, t) { const s = await statoVivo(t); return { eventi: s.eventi, sospesi: s.sospesi, nascosti: s.nascosti, nascostiSospesi: s.nascostiSospesi, aggiornato: s.aggiornato, copie: (await leggiJson(F.elenco, [])).length }; },
+      async stato(c, p, t) {
+        const s = await statoVivo(t), m = await leggiMarcaAllinea();
+        /* allineamento: c'è una pubblicazione che non è ancora tutta nei file pubblici (la finisce «allinea») */
+        return { eventi: s.eventi, sospesi: s.sospesi, nascosti: s.nascosti, nascostiSospesi: s.nascostiSospesi, aggiornato: s.aggiornato, copie: (await leggiJson(F.elenco, [])).length,
+          allineamento: m ? { quando: m.quando, copia: m.copia } : null };
+      },
       async storico(c, p, t) {
         const elenco = await leggiJson(F.elenco, []);
         return { copie: elenco.slice().reverse().map(x => Object.assign({}, x, Date.parse(x.quando) < t - CINQUE_ANNI_MS ? { scaduta: true } : {})) };
       },
-      /* Il registro delle fonti come lo conserva lo sportello (T-043): le buste arrivate dopo la copia «dopo» (tutte, se
-         manca), al più 500 per volta, e gli eventi pubblicati per la prima volta tra «da» e «a» (date gg: aaaa-mm-gg,
-         comprese), letti dalle copie dello storico. Le buste restano chiuse: le apre solo la Redazione. */
+      /* Il registro delle fonti come lo conserva lo sportello (T-043): le buste arrivate dopo la busta «dopo» (tutte, se
+         manca) e gli eventi pubblicati per la prima volta tra «da» e «a» (date gg: aaaa-mm-gg, comprese), letti dalle
+         copie dello storico. Le buste restano chiuse: le apre solo la Redazione.
+         Dal 15/12/2026 a pagine: ogni busta e ogni copia letta è un viaggio nell'archiviazione, e una richiesta ne ha
+         pochi (sportelli/viaggi.js). La risposta dice se restano buste («altre», e «seguito»: l'ultima busta guardata, da
+         rimandare come «dopo») e se restano copie da leggere («copie»: {altre, dopo}, da rimandare come «copieDopo»).
+         Prima le buste, poi le copie: ogni richiesta legge almeno un file, così chi ripete arriva in fondo. */
       async registro(c, p, t) {
-        if (c.dopo !== undefined && (typeof c.dopo !== 'string' || !NOME_COPIA.test(c.dopo))) throw rifiuto('registro');
+        const nomeCopia = x => x === undefined || (typeof x === 'string' && NOME_COPIA.test(x));
+        if (!nomeCopia(c.dopo) || !nomeCopia(c.copieDopo)) throw rifiuto('registro');
         const giorno = x => x === undefined || (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x));
         if (!giorno(c.da) || !giorno(c.a)) throw rifiuto('registro');
         const elenco = await leggiJson(F.elenco, []), tutti = await leggiJson(F.codici, null) || { prossimo: 1, codici: {} };
         const nomi = (await dep.elenca(F.righe)).map(x => x.slice(F.righe.length).replace(/\.json$/, '')).filter(n => NOME_COPIA.test(n) && (!c.dopo || n > c.dopo)).sort();
-        const buste = [];
-        for (const n of nomi.slice(0, MAX_BUSTE)) {
-          const x = await leggiJson(F.righe + n + '.json', null);
+        const buste = []; let letti = 0, seguito = null, altre = false;
+        for (const n of nomi) {
+          if (letti >= MAX_BUSTE || (letti && liberi() < 1)) { altre = true; break; }
+          const x = await leggiJson(F.righe + n + '.json', null); letti++; seguito = n;
           if (x && x.tipo === TIPO_RIGHE && bustaValida(x.busta)) buste.push({ nome: x.nome, quando: x.quando, dispositivo: x.dispositivo, codici: x.codici || {}, busta: x.busta });
         }
-        const pubblicati = []; let lette = 0;
+        const pubblicati = [], copie = { altre: false, dopo: c.copieDopo || null };
         if (c.da || c.a) {
-          for (const x of elenco) {
-            const g = String(x.quando || '').slice(0, 10);
-            if (x.operazione !== 'scrivi' || !(x.riepilogo && x.riepilogo.pubblicati) || (c.da && g < c.da) || (c.a && g > c.a)) continue;
-            if (++lette > MAX_COPIE_LETTE) break;
-            const k = await leggiJson(F.copie + x.nome + '.json', null);
+          const nelPeriodo = elenco.filter(x => { const g = String(x.quando || '').slice(0, 10);
+            return x.operazione === 'scrivi' && !!(x.riepilogo && x.riepilogo.pubblicati) && !(c.da && g < c.da) && !(c.a && g > c.a) && typeof x.nome === 'string' && (!c.copieDopo || x.nome > c.copieDopo); })
+            .sort((x, y) => (x.nome < y.nome ? -1 : 1));
+          for (const x of nelPeriodo) {
+            if (letti && liberi() < 1) { copie.altre = true; break; }
+            const k = await leggiJson(F.copie + x.nome + '.json', null); letti++; copie.dopo = x.nome;
             if (k && k.tipo === TIPO_COPIA) for (const id of (k.riepilogo && k.riepilogo.pubblicati) || []) pubblicati.push({ id, quando: k.quando, copia: k.nome, codice: tutti.codici[id] || '' });
           }
         }
-        return { buste, altre: nomi.length > MAX_BUSTE, pubblicati, troppe: lette > MAX_COPIE_LETTE, prossimo: tutti.prossimo };
+        return { buste, altre, seguito: altre ? seguito : null, pubblicati, copie, prossimo: tutti.prossimo };
       },
-      /* La copia di sicurezza: i file riservati, a pagine di al più tre milioni di caratteri, in ordine di percorso */
+      /* La copia di sicurezza: i file riservati, in ordine di percorso, a pagine di al più tre milioni di caratteri e di
+         tanti file quanti viaggi restano a questa richiesta (15/12/2026). «seguito» è l'ultimo percorso guardato, da
+         rimandare come «dopo»; null quando non resta nulla. */
       async immagine(c) {
         if (c.dopo !== undefined && (typeof c.dopo !== 'string' || !nellImmagine(c.dopo))) throw rifiuto('immagine');
         const tutti = await fileImmagine();
-        const via = tutti.filter(x => !c.dopo || x > c.dopo), file = []; let n = 0;
+        const via = tutti.filter(x => !c.dopo || x > c.dopo), file = []; let n = 0, ultimo = null, finito = true;
         for (const percorso of via) {
-          const testo = await dep.leggi(percorso); if (testo == null) continue;
-          if (file.length && n + testo.length > pagina) break;
-          file.push({ percorso, testo }); n += testo.length;
+          if (ultimo !== null && liberi() < 1) { finito = false; break; }
+          const testo = await dep.leggi(percorso);
+          if (testo != null) {
+            if (file.length && n + testo.length > pagina) { finito = false; break; }
+            file.push({ percorso, testo }); n += testo.length;
+          }
+          ultimo = percorso;
         }
-        return { file, totale: tutti.length, seguito: file.length < via.length ? file[file.length - 1].percorso : null };
+        return { file, totale: tutti.length, seguito: finito ? null : ultimo };
       },
       async ricostruisci(c, p, t, file) {
         if (typeof c.id !== 'string' || !/^[0-9a-f]{16}$/.test(c.id) || !Number.isInteger(c.parte) || !Number.isInteger(c.di) || c.parte < 1 || c.parte > c.di || c.di > MAX_PARTI ||
           !Array.isArray(c.file) || !Array.isArray(file) || c.file.length !== file.length) throw rifiuto('ricostruzione');
+        /* ogni file della parte è un viaggio: una parte che ne porta troppi si rifiuta intera, prima di toccare qualunque
+           cosa (15/12/2026). L'app della redazione fa le parti di questa misura (sorgenti/moduli/copia-eventi.js). */
+        if (file.length > MAX_FILE_PARTE) throw rifiuto('troppo', { massimo: MAX_FILE_PARTE });
         /* i file: percorsi della copia, testi JSON, impronte uguali a quelle firmate; l'elenco degli eventi solo nell'ultima parte */
         for (let i = 0; i < file.length; i++) {
           const x = file[i], f = c.file[i];
@@ -333,10 +461,17 @@
         }
         const marca = await leggiJson(MARCA, null);
         if (c.parte === 1) {
-          /* la prima parte: lo sportello è vuoto, oppure c'è una ricostruzione interrotta, che si ricomincia da capo */
+          /* la prima parte: lo sportello è vuoto, oppure c'è una ricostruzione interrotta, che si ricomincia da capo.
+             Sgombrare i resti costa un viaggio per file: si fa a passi (15/12/2026). Finché c'è qualcosa da togliere
+             questa richiesta toglie soltanto, e risponde «parte 0» con quanti file restano: chi manda rimanda la prima
+             parte, con un pacchetto nuovo, finché lo sportello non la prende. */
           const presenti = await fileImmagine();
           if (presenti.length && !marca) throw rifiuto('pieno');
-          for (const x of presenti) await dep.togli(x);
+          if (presenti.length) {
+            let tolti = 0;
+            for (const x of presenti) { if (tolti && liberi() < 1) break; await dep.togli(x); tolti++; }
+            return { parte: 0, di: c.di, sgombero: presenti.length - tolti };
+          }
         } else if (!marca || marca.id !== c.id || marca.parte !== c.parte - 1 || marca.di !== c.di) throw rifiuto('parte', { attesa: marca && marca.id === c.id ? marca.parte + 1 : 1 });
         await scriviJson(MARCA, { id: c.id, di: c.di, parte: c.parte, dispositivo: p.dispositivo, inizio: marca && c.parte > 1 ? marca.inizio : iso(t) });
         let stato = null;
@@ -349,7 +484,8 @@
         const ids = new Set(ev.concat(sos).map(e => e.id)), doppio = nas.concat(nsos).find(x => ids.has(x.id));
         if (doppio) throw rifiuto('nascosto', { id: corto(doppio.id) });
         const vivo = e => E.uscitaMs(e) > t, vivoN = x => N.vivo(x.giorno, t);
-        const r = await pubblica(p, t, 'ricostruisci', { da: typeof c.da === 'string' ? c.da.slice(0, 40) : '' }, ev.filter(vivo), sos.filter(vivo), null, nas.filter(vivoN), nsos.filter(vivoN));
+        /* un viaggio resta da parte per togliere, alla fine, il segno della ricostruzione */
+        const r = await pubblica(p, t, 'ricostruisci', { da: typeof c.da === 'string' ? c.da.slice(0, 40) : '' }, ev.filter(vivo), sos.filter(vivo), null, nas.filter(vivoN), nsos.filter(vivoN), await sulPosto(), nas.map(x => x.impronta), 1);
         await dep.togli(MARCA);
         return Object.assign(r, { parte: c.parte, di: c.di });
       },
@@ -364,6 +500,7 @@
 
     /* ---------- La porta: un pacchetto alla volta ---------- */
     async function tratta(testo) {
+      conto.azzera();   // il conto dei viaggi nell'archiviazione riparte a ogni pacchetto
       const no = (stato, motivo, extra) => risposta(stato, Object.assign({ esito: 'rifiutato', motivo }, extra || {}));
       /* la richiesta è il pacchetto, oppure, per «ricostruisci», {pacchetto, file}: i file accanto al pacchetto (T-054) */
       let pacchetto = testo, file;
@@ -448,5 +585,5 @@
     return { ricevi, ammetti, revoca, chiavi };
   }
 
-  return { VERSIONE, TENTATIVI, QUARTO_MS, FERMO_MS, MAX_EVENTI, CINQUE_ANNI_MS, MOTIVI, PUB, RIS, NASC, TIPO_COPIA, NOME_COPIA, MAX_BUSTE, MARCA, MAX_PAGINA, MAX_INVOLUCRO, nellImmagine, crea };
+  return { VERSIONE, TENTATIVI, QUARTO_MS, FERMO_MS, MAX_EVENTI, CINQUE_ANNI_MS, MOTIVI, PUB, RIS, NASC, TIPO_COPIA, NOME_COPIA, MAX_BUSTE, MARCA, MAX_PAGINA, MAX_INVOLUCRO, MAX_FILE_PARTE, OCCUPATO_MS, ALLINEAMENTO: F.allinea, nellImmagine, crea };
 });

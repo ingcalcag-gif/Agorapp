@@ -145,8 +145,13 @@ async function prova() {
   if ([...dep3.m.keys()].some(x => x !== 'riservato/chiavi.json' && !x.startsWith('riservato/visti') && !x.startsWith('riservato/tentativi'))) err('i rifiuti non dovevano lasciare file: ' + [...dep3.m.keys()].join(', '));
   r = await parte(sp3, 0, gruppi[0]); if (r.stato !== 200) err('la prima parte su uno sportello vuoto doveva entrare');
   const altroId = 'fedcba9876543210', g0 = gruppi[0].slice(0, 1);
-  r = await sp3.ricevi(JSON.stringify({ pacchetto: await forma({ operazione: 'ricostruisci', id: altroId, parte: 1, di: 1, file: await CE.impronte(g0.concat([{ percorso: CE.STATO, testo: '{"eventi":[]}' }])) }), file: g0.concat([{ percorso: CE.STATO, testo: '{"eventi":[]}' }]) }));
-  if (r.stato !== 200 || [...dep3.m.keys()].filter(x => /storico\/copie\//.test(x)).length !== 1 + (g0[0].percorso.includes('storico/copie/') ? 1 : 0)) err('una ricostruzione interrotta doveva ricominciare da capo senza i file della prima: ' + JSON.stringify(r.corpo).slice(0, 200) + ' ' + [...dep3.m.keys()].join(', '));
+  /* dal 15/12/2026 i resti di una ricostruzione interrotta si sgombrano a passi: la richiesta che li trova toglie
+     soltanto, e risponde «parte 0»; la prima parte si rimanda, con un pacchetto nuovo */
+  const daCapo = async () => sp3.ricevi(JSON.stringify({ pacchetto: await forma({ operazione: 'ricostruisci', id: altroId, parte: 1, di: 1, file: await CE.impronte(g0.concat([{ percorso: CE.STATO, testo: '{"eventi":[]}' }])) }), file: g0.concat([{ percorso: CE.STATO, testo: '{"eventi":[]}' }]) }));
+  r = await daCapo();
+  if (r.stato !== 200 || r.corpo.parte !== 0 || r.corpo.sgombero !== 0 || [...dep3.m.keys()].some(x => /storico\/|registro\//.test(x))) err('i resti di una ricostruzione interrotta dovevano essere sgombrati, con la risposta «parte 0»: ' + JSON.stringify(r.corpo).slice(0, 200) + ' ' + [...dep3.m.keys()].join(', '));
+  r = await daCapo();
+  if (r.stato !== 200 || r.corpo.parte !== 1 || [...dep3.m.keys()].filter(x => /storico\/copie\//.test(x)).length !== 1 + (g0[0].percorso.includes('storico/copie/') ? 1 : 0)) err('una ricostruzione interrotta doveva ricominciare da capo senza i file della prima: ' + JSON.stringify(r.corpo).slice(0, 200) + ' ' + [...dep3.m.keys()].join(', '));
   r = await manda(sp, { operazione: 'ricostruisci', id, parte: 1, di: 1, file: [] }); if (r.corpo.motivo !== 'forma') err('«ricostruisci» senza i file accanto doveva essere rifiutato (forma)');
 
   e.note.push(letti.length + ' file nella copia, ' + Object.keys(copia.eventi).length + ' versioni di eventi per ' + riferimenti + ' richiami; file cifrato di ' + file.length + ' byte; ' + gruppi.length + ' parti');

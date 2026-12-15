@@ -198,6 +198,9 @@ async function togliTn(){
       const c = {operazione:'scrivi'}; if(pubblici.length) c.pubblica = pubblici.map(x => x[1]); if(nascosti.length) c.nascosti = nascosti.map(x => x[2]);
       const r = await SPORTELLO.chiedi(c); quando = r.quando;
       nascosti.forEach(([v, ev, voce]) => NR.chiari.set(ev.id, {ev, pw:v.pw, v:JSON.stringify(voce.file)}));
+      /* il nome è tolto quando è uscito anche dai file pubblici: se lo sportello li sistema a passi, si aspetta la
+         fine (15/12/2026, sportello-prova.js); se la sistemazione si ferma, la richiesta non risulta evasa */
+      await SPORTELLO.finisci(r);
       pubblici.concat(nascosti).forEach(() => misureConta('corretti'));
     }
     locali.forEach(moduloTn);
@@ -207,7 +210,10 @@ async function togliTn(){
     TN.msg = finisciRichiestaTn(quando, pubblici.length + nascosti.length, prep, locali.filter(x => x.tipo==='riga').length, locali.filter(x => x.tipo==='record').length);
     TN.lavoro = false; TN.fatto = true; disegnaFoglio();
     aggiornaPb();
-  }catch(e){ TN.lavoro = false; TN.errore = e && e.motivo ? errorePb(e) : tr('Non è riuscito: non ho cambiato nulla. Riprova.'); disegnaFoglio(); }
+  }catch(e){ TN.lavoro = false;
+    TN.errore = e && e.motivo==='sistemazione' ? tr('Lo sportello ha registrato le correzioni, ma i file pubblici non sono ancora tutti a posto: il nome può essere ancora visibile sulla mappa. Apri «Pubblicazione», tocca «Finisci la sistemazione», poi torna qui e ripeti la richiesta.')
+      : e && e.motivo ? errorePb(e) : tr('Non è riuscito: non ho cambiato nulla. Riprova.');
+    disegnaFoglio(); }
 }
 /* nelle Misure: la richiesta è evasa all'ora dello sportello, se non restano eventi nascosti da controllare */
 function finisciRichiestaTn(quando, ev, prep, righe, cal){

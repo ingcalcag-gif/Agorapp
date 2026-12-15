@@ -205,7 +205,10 @@ async function busteAr(){
   const tutte = []; let dopo;
   for(let giri = 0; giri < 1000; giri++){
     const r = await ARCH.chiedi(Object.assign({operazione:'scarica', buste:true}, dopo ? {dopo} : {}));
-    tutte.push(...r.buste); if(!r.altre || !r.buste.length) break; dopo = r.buste[r.buste.length-1].nome;
+    tutte.push(...r.buste);
+    /* «seguito»: l'ultima busta che lo sportello ha guardato (15/12/2026: risponde a pagine più corte, sportelli/viaggi.js) */
+    const seguito = r.seguito || (r.buste.length ? r.buste[r.buste.length-1].nome : '');
+    if(!r.altre || !seguito || seguito===dopo) break; dopo = seguito;
   }
   return tutte;
 }

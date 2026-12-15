@@ -78,9 +78,12 @@
   /* La regione di un punto. Un punto in mare vicino alla costa (un molo, un'isola minore che la semplificazione dei
      confini ha tolto) va alla regione più vicina entro 40 km (le isole Ponziane distano più di 30 km dalla costa); più lontano, nessuna. */
   function regione(lat, lng, regioni) {
+    /* prima si guarda se il punto è dentro una regione, che è un conto breve; la distanza dai confini, che è lunga, si
+       misura soltanto per i punti fuori da tutte (15/12/2026: prima si misurava la distanza da ogni regione incontrata
+       prima di quella giusta, a ogni evento e a ogni pubblicazione; il risultato è lo stesso) */
+    for (const r of regioni) if (r.poligoni.some(p => dentroAnelli(lng, lat, p))) return r.nome;
     let vicina = null, dMin = 40;
     for (const r of regioni) {
-      if (r.poligoni.some(p => dentroAnelli(lng, lat, p))) return r.nome;
       const d = Math.min(...r.poligoni.map(p => distanzaKm(lng, lat, p)));
       if (d < dMin) { dMin = d; vicina = r.nome; }
     }

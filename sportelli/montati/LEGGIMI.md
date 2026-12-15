@@ -86,6 +86,34 @@ Lo sportello degli eventi guarda nello spazio degli eventi prima di scrivere qua
 
 Le richieste all'archiviazione le fa un solo pezzo di codice per i tre sportelli (`sportelli/deposito-bunny.js`): ritenta fino a tre volte i rifiuti passeggeri (il «400 Unable to upload file» di Bunny a chi scrive, le risposte 429 e 5xx, l'archiviazione che non risponde) e conta le richieste.
 
+## Il tetto dei cinquanta viaggi
+
+Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta che uno script riceve: la cinquantunesima è respinta, e lo script si ferma dove si trova. Ogni lettura, scrittura, cancellazione o elenco nell'archiviazione è una di quelle richieste (qui: un «viaggio»). Misura del 14/12/2026 con lo sportello degli eventi: una pubblicazione che doveva riscrivere quaranta quadranti chiedeva novantuno viaggi. E i quadranti da riscrivere non dipendono soltanto da ciò che si pubblica: cambiano anche quelli da cui un evento è uscito perché è finito. Rifiutare il pacchetto che «non ci sta» non sarebbe bastato: non ci sarebbe stato nemmeno il successivo.
+
+Dal 15/12/2026 ogni sportello conta i viaggi che fa per ogni richiesta ricevuta (`sportelli/viaggi.js`; il deposito conta le richieste vere, ritentativi compresi) e si concede al più 44 viaggi: gli altri 6 restano di riserva per i ritentativi. I lavori che possono essere lunghi si fanno a passi, e ogni risposta dice che cosa resta:
+
+| Sportello | Lavoro | Come procede |
+| --- | --- | --- |
+| eventi | pubblicare, ripristinare, l'ultima parte di una ricostruzione | la parte riservata (elenco, copia datata, codici F: meno di venti viaggi) si fa subito; i file pubblici si allineano a passi. La risposta porta `allineato` e `restano`; il resto si chiede con l'operazione firmata `allinea`, finché `allineato` è vero |
+| eventi | `registro` | a pagine: `altre` e `seguito` per le buste, `copie: {altre, dopo}` per le copie dello storico da leggere |
+| eventi | `immagine` (copia di sicurezza) | a pagine: `seguito` è l'ultimo percorso guardato |
+| eventi | `ricostruisci` | una parte porta al più 25 file (di più: rifiuto `troppo`, senza toccare nulla); i resti di una ricostruzione interrotta si sgombrano a passi (risposta `parte: 0`, `sgombero`: quanti file restano) |
+| segnalazioni | `segnalazioni`, `presa` | a pagine (`altre`, `seguito`); `presa` risponde `restano` con i nomi non ancora tolti |
+| archivio | `scarica` con le buste | a pagine (`altre`, `seguito`) |
+
+Come si allineano i file pubblici, in modo che i telefoni non vedano mai una pubblicazione a metà:
+
+1. prima di scrivere qualunque cosa lo sportello lascia un segno nello spazio riservato, `allineamento.json`: finché c'è, i file pubblici possono non essere ancora quelli dell'elenco riservato. Il segno dice di quale pubblicazione si tratta e quando è stato fatto l'ultimo passo;
+2. toglie i file degli eventi nascosti che non devono più esserci, scrive quelli nuovi o corretti, scrive i quadranti nuovi (hanno la versione nel nome: quelli di prima restano al loro posto), poi l'indice, che è il momento in cui i telefoni passano alla pubblicazione nuova, infine toglie i quadranti di prima;
+3. quando i viaggi stanno per finire si ferma, riscrive il segno e risponde quanti file restano; quando ha finito toglie il segno;
+4. `allinea` riparte dall'elenco riservato e continua. Ripeterla non fa danni.
+
+Finché l'indice nuovo non è scritto, la mappa mostra per intero la pubblicazione di prima: un evento ritirato o sospeso esce dalla mappa quando l'allineamento arriva all'indice. L'app della redazione aspetta la fine prima di dire «non è più sulla mappa», mostra quanti file restano e, se l'allineamento si interrompe, lo dice in «Pubblicazione» con il tasto «Finisci la sistemazione» (lo dice anche `stato`, con `allineamento`).
+
+Uno alla volta: mentre il segno è fresco (l'ultimo passo ha meno di venti secondi) un'altra pubblicazione o un altro ripristino sono rifiutati con il motivo `occupato` e con i secondi da aspettare (`tra`), senza scrivere nulla; l'app della redazione aspetta e riprova da sola. Un segno più vecchio è di un allineamento interrotto: la pubblicazione nuova entra e lo porta a termine con il suo elenco.
+
+Lo controlla `prove/viaggi.js`, con un magazzino finto che respinge la cinquantunesima richiesta come Bunny.
+
 ## Che cosa lo script legge di chi scrive
 
 Nulla. Di `request.bunny` (dall'8/12/2026 porta Paese, regione, indirizzo IP, impronta TLS e nodo d'ingresso) lo script legge soltanto il nodo d'ingresso (`pop`), per dirlo a chi controlla dal browser. Non scrive nei registri dello script (nessun `console`). Lo controlla `prove/sportelli-montati.js`.
@@ -96,4 +124,4 @@ La riga d'importazione è quella dell'esempio che Bunny mostra nel pannello (14/
 
 Verificato sulla documentazione di Bunny letta il 13/12/2026: lo script riceve le richieste con `BunnySDK.net.http.serve`, legge variabili e segreti con `process.env`, sa dove gira con `bunny.net:functions`. Limiti di uno script: 10 MB di codice, 500 ms per partire, 30 secondi di calcolo e 128 MB di memoria per richiesta, al più 50 richieste verso l'esterno per ogni richiesta ricevuta e 10 insieme, 128 variabili di 2 KB al più. La documentazione non dà un limite per la dimensione di una richiesta.
 
-Da verificare sul servizio vero: che il filtro «European Union (EU) only» si possa accendere sulla zona di uno script; il tetto delle 50 richieste con una pubblicazione di molti eventi e con la copia di sicurezza; la dimensione massima di una richiesta (archivio dei registri).
+Da verificare sul servizio vero: il tetto delle 50 richieste con una pubblicazione di molti eventi e con la copia di sicurezza (che cosa risponde Bunny alla cinquantunesima: qui si è fatto in modo di non arrivarci mai); la dimensione massima di una richiesta (archivio dei registri); quanto restano nella rete di consegna i quadranti tolti dallo spazio degli eventi. Verificato il 14/12/2026 da Lorenzo: il filtro «European Union (EU) only» si accende sulla zona di uno script.

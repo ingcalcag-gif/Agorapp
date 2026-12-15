@@ -4,7 +4,7 @@
    Questo file è soltanto l'involucro: riceve la richiesta, passa il testo del pacchetto alla logica dello sportello
    (sportelli/pubblicazione.js, la stessa che in Fase 1 gira nello sportello di prova) e risponde. Lo strumento
    strumenti/monta-sportello.mjs ne fa un file solo, mettendo al posto dei segnaposto i moduli comuni
-   (eventi, nascosti, quadranti, pacchetto, logica dello sportello), i confini delle regioni, gli strati e i temi dell'app
+   (eventi, nascosti, quadranti, pacchetto, il conto dei viaggi, logica dello sportello, deposito), i confini delle regioni, gli strati e i temi dell'app
    e la versione del file. Il file montato sta in sportelli/montati/sportello-eventi.js, pronto da incollare.
 
    Che cosa gli serve, nelle variabili e nei segreti dello script su Bunny (mai nel codice, mai nel repository). I nomi
@@ -25,8 +25,11 @@
    Verificato sulla documentazione di Bunny letta il 13/12/2026: lo script riceve le richieste con
    BunnySDK.net.http.serve, legge variabili e segreti con process.env, sa dove gira con «bunny.net:functions». Da
    verificare sul servizio vero (T-065, T-070): due pacchetti arrivati nello stesso istante su due nodi; il tempo dopo
-   il quale la rete di consegna rilegge indice.json; il tetto di Bunny di 50 richieste all'archiviazione per ogni
-   richiesta ricevuta, 10 insieme (la documentazione non dà un limite per la dimensione di una richiesta). */
+   il quale la rete di consegna rilegge indice.json e dimentica un quadrante tolto; la dimensione massima di una
+   richiesta, per la quale la documentazione non dà un limite.
+   Il tetto di Bunny di 50 richieste all'archiviazione per ogni richiesta ricevuta (10 insieme): dal 15/12/2026 lo
+   sportello conta i suoi viaggi e lavora a passi (sportelli/viaggi.js; sportelli/montati/LEGGIMI.md, «Il tetto dei
+   cinquanta viaggi»): non fa mai più di 44 richieste per richiesta ricevuta, più i ritentativi, e mai due insieme. */
 /* la riga d'importazione è quella dell'esempio di Bunny (pannello, 14/12/2026), con la versione fissata */
 import * as BunnySDK from "npm:@bunny.net/edgescript-sdk@0.13.0";
 import process from "node:process";

@@ -35,8 +35,8 @@ Due porte, nello stesso indirizzo.
 | --- | --- | --- |
 | Aperta | `{porta: "aperta", operazione: "lucchetto"}` | Dà il lucchetto (la parte pubblica di cifratura delle chiavi ammesse non revocate) e il compito `{quando, bit}`; senza chiavi ammesse risponde `chiuso` |
 | Aperta | `{porta: "aperta", operazione: "deposita", busta, compito: {quando, n}}` | Controlla forma, ora del compito, compito, ripetizione e limite; poi scrive la busta in `riservato/segnalazioni/arrivate/` con la sola ora di arrivo |
-| Firmata | pacchetto con `operazione: "segnalazioni"` | Restituisce le buste depositate, chiuse |
-| Firmata | pacchetto con `operazione: "presa", nomi` | Toglie le segnalazioni prese in carico |
+| Firmata | pacchetto con `operazione: "segnalazioni"` | Restituisce le buste depositate, chiuse, dalla più vecchia. Dal 15/12/2026 a pagine, perché ogni busta letta è un viaggio nell'archiviazione e una richiesta ne ha pochi (`sportelli/viaggi.js`): `altre` dice che ne restano, `seguito` è l'ultima guardata, da rimandare come `dopo`; `attesa` è quante ce ne sono in tutto |
+| Firmata | pacchetto con `operazione: "presa", nomi` | Toglie le segnalazioni prese in carico. Dal 15/12/2026 a passi: `tolte` e, se i viaggi non bastano, `restano`, i nomi da rimandare |
 
 La porta firmata usa il pacchetto e le regole dello sportello di pubblicazione (`docs/sportello-pubblicazione.md`): cinque minuti, cinque firme sbagliate in un quarto d'ora fermano quel dispositivo per quindici minuti (soltanto i pacchetti con la firma sbagliata: la firma giusta passa sempre), gli estranei sono rifiutati subito. Ognuno dei due sportelli rifiuta le operazioni dell'altro (`operazione`).
 

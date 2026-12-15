@@ -81,7 +81,7 @@ Il banco si riconosce dal tratto `/dist/` nel percorso della pagina: il fattorin
 
 Lo sportello di prova serve soltanto sul banco. Fino al 15/12/2026 il suo codice stava nei pezzi comuni, quindi anche dentro l'app pubblica che va sul sito: la logica dello sportello delle segnalazioni e il codice che tiene e legge l'archivio finto (difetto C-11 del controllo del 30/11/2026). Dal 15/12/2026 (decisione di Lorenzo del 14/12/2026) quel codice è uscito dall'app pubblica:
 
-- sta in `moduli/banco-prova.js` (deposito e archivio finto) e in `sportelli/segnalazioni.js` (la logica dello sportello);
+- sta in `moduli/banco-prova.js` (deposito e archivio finto), in `sportelli/segnalazioni.js` (la logica dello sportello) e in `sportelli/viaggi.js` (il conto dei viaggi nell'archiviazione, che la logica degli sportelli usa dal 15/12/2026);
 - nell'app della redazione entra nel montaggio, come prima;
 - per l'app pubblica il montaggio lo scrive in un file a parte, `dist/banco/cassetta.js`. L'app pubblica lo chiede soltanto sul banco di prova, e soltanto quando in quel browser lo sportello di prova ha già un archivio finto; se il file non arriva, va avanti come se lo sportello di prova non ci fosse;
 - il file sta nel repository, accanto alle due app, perché il collegamento di prova lo legge da lì. Il fattorino porta su Bunny soltanto `dist/pubblica` e `dist/redazione`: sul sito la cassetta non c'è, e l'app non la chiede.

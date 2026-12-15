@@ -364,14 +364,25 @@ function apriConfronto(){
   const a = oggi(); RX.conf = RX.conf || {da:a.slice(0, 4)+'-01-01', a, fase:'', esito:null, errore:''};
   RX.conf.esito = null; RX.conf.errore = ''; PB.errore = ''; PB.msg = ''; apri('pb-confronto');
 }
-/* tutte le buste dello sportello, a blocchi di 500, e gli eventi pubblicati la prima volta nel periodo (con un giorno in più per parte, perché l'ora della riga è quella del dispositivo e quella della copia è dello sportello) */
+/* Tutte le buste dello sportello e gli eventi pubblicati la prima volta nel periodo (con un giorno in più per parte,
+   perché l'ora della riga è quella del dispositivo e quella della copia è dello sportello).
+   Dal 15/12/2026 lo sportello risponde a pagine, perché a ogni richiesta può leggere pochi file (sportelli/viaggi.js):
+   dice se restano buste («altre», con «seguito», l'ultima guardata) e se restano copie dello storico da leggere per
+   gli eventi del periodo («copie»: {altre, dopo}). Si ripete finché non ha finito tutte e due le cose. */
 async function leggiSportelloRegistro(da, a){
-  const buste = []; let pubblicati = [], dopo, giri = 0;
-  for(;;){
-    const c = {operazione:'registro'}; if(dopo) c.dopo = dopo; if(!giri){ c.da = piuGiorni(da, -1); c.a = piuGiorni(a, 1); }
-    const r = await SPORTELLO.chiedi(c); buste.push(...(r.buste||[])); if(!giri) pubblicati = r.pubblicati||[];
-    if(!r.altre || !(r.buste||[]).length || ++giri > 40) break;
-    dopo = r.buste[r.buste.length-1].nome;
+  const buste = [], pubblicati = []; let dopo, copieDopo, busteFinite = false, copieFinite = false;
+  for(let giri = 0; giri < 5000 && !(busteFinite && copieFinite); giri++){
+    const c = {operazione:'registro'}; if(dopo) c.dopo = dopo;
+    if(!copieFinite){ c.da = piuGiorni(da, -1); c.a = piuGiorni(a, 1); if(copieDopo) c.copieDopo = copieDopo; }
+    const r = await SPORTELLO.chiedi(c), b = r.buste||[];
+    buste.push(...b); if(!copieFinite) pubblicati.push(...(r.pubblicati||[]));
+    /* le buste: si riparte dall'ultima guardata; finite le buste, «dopo» resta l'ultima, così non tornano */
+    const seguito = r.altre ? (r.seguito || (b.length ? b[b.length-1].nome : '')) : (b.length ? b[b.length-1].nome : '');
+    if(!r.altre || !seguito || seguito===dopo) busteFinite = true;
+    if(seguito) dopo = seguito;
+    /* le copie: uno sportello che non risponde a pagine le ha già lette tutte */
+    const k = r.copie;
+    if(copieFinite || !k || !k.altre || !k.dopo || k.dopo===copieDopo) copieFinite = true; else copieDopo = k.dopo;
   }
   return {buste, pubblicati};
 }

@@ -131,12 +131,20 @@ $('fileCopia').addEventListener('change', function(){
   if(f.size > 1.5e9){ CS.errore = tr('Il file è troppo grande.'); ridisegnaCs(); return; }
   f.arrayBuffer().then(b => { CS.file = {nome:f.name, byte:new Uint8Array(b)}; ridisegnaCs(); }, () => { CS.errore = tr('Il file non si legge.'); ridisegnaCs(); });
 });
-/* manda le parti di «ricostruisci» a uno sportello: quello vero (chiedi) o quello di prova nella pagina */
+/* manda le parti di «ricostruisci» a uno sportello: quello vero (chiedi) o quello di prova nella pagina.
+   Dal 15/12/2026 ogni parte porta al più tanti file quanti lo sportello ne scrive in una richiesta (MAX_FILE_PARTE:
+   un viaggio nell'archiviazione per file, sportelli/viaggi.js). Se lo sportello trova i resti di una ricostruzione
+   interrotta li sgombra a passi e risponde «parte 0»: la prima parte si rimanda, con un pacchetto nuovo, finché non
+   la prende. */
 async function riversaCs(file, elenco, creata, manda){
-  const CE = MODULI.copiaEventi, gruppi = CE.parti(file, elenco), id = casualeCs(); let r = null;
+  const CE = MODULI.copiaEventi, gruppi = CE.parti(file, elenco, undefined, MODULI.sportello.MAX_FILE_PARTE), id = casualeCs(); let r = null;
   for(let i = 0; i < gruppi.length; i++){
-    CS.avanz = tr('Riverso la copia: parte {i} di {n}…',{i:i+1, n:gruppi.length}); ridisegnaCs();
-    r = await manda({operazione:'ricostruisci', id, parte:i+1, di:gruppi.length, file:await CE.impronte(gruppi[i]), da:creata}, gruppi[i]);
+    for(let giri = 0; ; giri++){
+      CS.avanz = r && r.parte===0 ? tr('Sgombero i resti di un ripristino interrotto: restano {n} file…',{n:r.sgombero}) : tr('Riverso la copia: parte {i} di {n}…',{i:i+1, n:gruppi.length}); ridisegnaCs();
+      r = await manda({operazione:'ricostruisci', id, parte:i+1, di:gruppi.length, file:await CE.impronte(gruppi[i]), da:creata}, gruppi[i]);
+      if(i || r.parte!==0) break;
+      if(giri > 2000) throw Object.assign(new Error('sgombero'), {motivo:'guasto'});
+    }
   }
   return r;
 }
@@ -200,9 +208,12 @@ async function ripristinaCs(R){
   try{
     const r = await riversaCs(K.file, {eventi:R.eventi, sospesi:R.sospesi, nascosti:R.nascosti, nascostiSospesi:R.nascostiSospesi}, K.creata, (x, g) => SPORTELLO.chiediFile(x, g));
     registra('copia-ripristina', {n:r.eventi});
-    PB.ripr = null; CS.copia = null; CS.esito = null;
-    PB.msg = tr('Copia di sicurezza ripristinata e pubblicata alle {o}: {n} eventi.',{o:oraPb(r.quando), n:r.eventi}) + (r.nascosti ? ' '+tr('Più {k} eventi nascosti.',{k:r.nascosti}) : '');
-    PB.lavoro = false; st.foglio = 'pubblica'; return aggiornaPb();
+    PB.ripr = null; CS.copia = null; CS.esito = null; st.foglio = 'pubblica';
+    /* i file riservati sono tornati; i file pubblici arrivano a passi (15/12/2026) */
+    const aPosto = await sistemaPb(r);
+    PB.msg = aPosto ? tr('Copia di sicurezza ripristinata e pubblicata alle {o}: {n} eventi.',{o:oraPb(r.quando), n:r.eventi}) + (r.nascosti ? ' '+tr('Più {k} eventi nascosti.',{k:r.nascosti}) : '')
+      : tr('Copia di sicurezza ripristinata nello sportello alle {o}: {n} eventi.',{o:oraPb(r.quando), n:r.eventi});
+    PB.lavoro = false; return aggiornaPb();
   }catch(e){ PB.lavoro = false; PB.errore = erroreCs(e); ridisegnaPb(); }
 }
 

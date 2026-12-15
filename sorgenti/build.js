@@ -218,14 +218,14 @@ const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'elenco-chiavi.js', 'excel.j
 // Dal blocco 14 anche la logica dello sportello dell'archivio dei registri (T-053).
 // Dal 15/12/2026 anche la logica dello sportello delle segnalazioni (T-051), che l'app della redazione fa girare sul
 // banco di prova per leggere (porta firmata).
-const SPORTELLI_RED = ['pubblicazione.js', 'archivio.js', 'segnalazioni.js'];
+const SPORTELLI_RED = ['viaggi.js', 'pubblicazione.js', 'archivio.js', 'segnalazioni.js'];
 // La cassetta del banco (15/12/2026; difetto C-11 del controllo del 30/11/2026; decisione di Lorenzo del 14/12/2026,
 // strada A). Sul banco di prova l'app pubblica deposita le segnalazioni inventate nello sportello di prova (porta aperta)
 // e legge il suo archivio finto. Fino al 15/12 la logica dello sportello delle segnalazioni e il codice dell'archivio
 // finto stavano dentro l'app pubblica, quindi anche sul sito, dove non servono mai. Ora stanno in un file a parte,
 // dist/banco/cassetta.js, che l'app pubblica chiede soltanto sul banco di prova (sorgenti/parti/app2.js). Sta nel
 // repository accanto alle due app; il fattorino porta su Bunny soltanto dist/pubblica e dist/redazione.
-const CASSETTA = [['sportelli', 'segnalazioni.js'], ['sorgenti', 'moduli', 'banco-prova.js']];
+const CASSETTA = [['sportelli', 'viaggi.js'], ['sportelli', 'segnalazioni.js'], ['sorgenti', 'moduli', 'banco-prova.js']];
 const CARTELLA_BANCO = 'banco', FILE_CASSETTA = 'cassetta.js';
 // Un solo modulo JavaScript, in quest'ordine (app1 apre, app6 chiude). Gli strumenti della Redazione (sorgenti/redazione/)
 // entrano prima di app6, soltanto nell'app della redazione.

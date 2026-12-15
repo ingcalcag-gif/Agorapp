@@ -109,31 +109,63 @@ function involucroInFrancoforte(montato) {
    e password sono parole qualunque, e nessuna richiesta esce dalla prova. */
 const AMBIENTE_FINTO = { SPAZIO_EVENTI: 'eventi-inventati', CHIAVE_SPAZIO_EVENTI: 'inventata-uno', SPAZIO_RISERVATO: 'riservata-inventata', CHIAVE_SPAZIO_RISERVATO: 'inventata-due',
   ORIGINE_REDAZIONE: 'https://redazione.example', ORIGINE_APP: 'https://app.example' };
-function magazzinoFinto(amb = {}) {
+/* I centri di n quadranti diversi della griglia degli eventi, tutti dentro una regione ([lat, lng]): servono alle prove
+   che devono far cambiare molti file pubblici insieme. Un punto in mare o all'estero farebbe cercare allo sportello la
+   costa più vicina a ogni pubblicazione, e la prova durerebbe di più senza provare nulla di più. */
+function puntiNeiQuadranti(n) {
+  const Q = require('../sorgenti/moduli/quadranti.js'), G = Q.GRIGLIA;
+  const regioni = JSON.parse(fs.readFileSync(path.join(RADICE, 'sorgenti', 'dati', 'regioni.json'), 'utf8')).regioni;
+  const dentro = (lng, lat, anelli) => { let d = false; for (const a of anelli) for (let i = 0, j = a.length - 1; i < a.length; j = i++) { const [xi, yi] = a[i], [xj, yj] = a[j]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) d = !d; } return d; };
+  const punti = [];
+  for (let r = 0; r < G.righe && punti.length < n; r++) for (let c = 0; c < G.colonne && punti.length < n; c++) {
+    const lat = +(G.sud + (r + 0.5) * G.passo_lat).toFixed(4), lng = +(G.ovest + (c + 0.5) * G.passo_lng).toFixed(4);
+    if (regioni.some(x => x.poligoni.some(pol => dentro(lng, lat, pol)))) punti.push([lat, lng]);
+  }
+  if (punti.length < n) throw new Error('puntiNeiQuadranti: la griglia ha soltanto ' + punti.length + ' quadranti con il centro dentro una regione');
+  return punti;
+}
+
+/* Il magazzino finto fa come Bunny anche per il tetto (15/12/2026): uno script può fare al più 50 richieste verso
+   l'esterno per ogni richiesta che riceve, e la cinquantunesima è respinta. conto.richieste: le richieste fatte per la
+   richiesta in corso (le azzera sportelloMontato a ogni consegna); conto.picco: il massimo visto; conto.oltre: quante
+   richieste sono state respinte perché oltre il tetto (in una prova che riesce, zero). opzioni.tetto: 0 per non
+   averlo. M.prima(percorso, metodo, n): se c'è, viene chiamata prima di rispondere; può restituire una risposta al
+   posto di quella vera (un intoppo passeggero: 503) o lanciare un errore (l'archiviazione che non risponde). */
+function magazzinoFinto(amb = {}, opzioni = {}) {
   const AMB = Object.assign({}, AMBIENTE_FINTO, amb), file = new Map(), rifiuta = new Set();
-  const conto = { richieste: 0, insieme: 0, massimoInsieme: 0 };
+  const TETTO = opzioni.tetto === undefined ? 50 : opzioni.tetto;
+  const conto = { richieste: 0, insieme: 0, massimoInsieme: 0, picco: 0, oltre: 0 };
   const azzera = () => { conto.richieste = 0; conto.massimoInsieme = 0; };
   const password = k => k.startsWith('/' + AMB.SPAZIO_EVENTI + '/') ? AMB.CHIAVE_SPAZIO_EVENTI : k.startsWith('/' + AMB.SPAZIO_RISERVATO + '/') ? AMB.CHIAVE_SPAZIO_RISERVATO : null;
+  const M = { file, amb: AMB, conto, azzera, rifiuta, prima: null, tetto: TETTO };
   async function archiviazione(u, o = {}) {
     conto.richieste++; conto.insieme++; conto.massimoInsieme = Math.max(conto.massimoInsieme, conto.insieme);
     try {
       await new Promise(r => setTimeout(r, 0));   // come una richiesta vera, la risposta non arriva nello stesso istante
+      if (TETTO && conto.richieste > TETTO) { conto.oltre++; throw new Error('fetch limit reached'); }
+      conto.picco = Math.max(conto.picco, conto.richieste);
       const url = new URL(u), k = decodeURIComponent(url.pathname), m = (o.method || 'GET').toUpperCase();
       if (url.protocol !== 'https:' || url.hostname !== (AMB.SERVER_SPAZIO || 'storage.bunnycdn.com') || !password(k) || (o.headers || {}).AccessKey !== password(k) || rifiuta.has(k.split('/')[1])) return new Response('{"HttpCode":401,"Message":"Unauthorized"}', { status: 401 });
+      if (M.prima) { const x = await M.prima(k, m, conto.richieste); if (x) return x; }
       if (m === 'PUT') { file.set(k, String(o.body)); return new Response('{"HttpCode":201,"Message":"File uploaded."}', { status: 201 }); }
       if (m === 'DELETE') return file.delete(k) ? new Response('{"HttpCode":200,"Message":"File deleted successfully."}', { status: 200 }) : new Response('{"HttpCode":404,"Message":"Object Not Found"}', { status: 404 });
       if (k.endsWith('/')) return new Response(JSON.stringify([...file.keys()].filter(x => x.startsWith(k) && !x.slice(k.length).includes('/')).map(x => ({ ObjectName: x.slice(k.length), IsDirectory: false }))), { status: 200 });
       return file.has(k) ? new Response(file.get(k), { status: 200 }) : new Response('{"HttpCode":404,"Message":"Object Not Found"}', { status: 404 });
     } finally { conto.insieme--; }
   }
-  return { file, amb: AMB, archiviazione, conto, azzera, rifiuta };
+  M.archiviazione = archiviazione;
+  return M;
 }
-async function sportelloMontato(quale, magazzino) {
+/* opzioni.orologio: una funzione che dà l'ora in millisecondi; lo sportello montato la vede come il suo orologio.
+   opzioni.senzaPause: le pause prima di ritentare una richiesta respinta (sportelli/deposito-bunny.js) non si aspettano. */
+async function sportelloMontato(quale, magazzino, opzioni = {}) {
   const vm = require('vm');
   const { montaSportello } = await import('../strumenti/monta-sportello.mjs');
   let gestore = null;
   const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: magazzino.amb }, fetch: magazzino.archiviazione, Response, Request, Headers, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
   mondo.self = mondo;
+  if (opzioni.senzaPause) mondo.setTimeout = f => setTimeout(f, 0);
+  if (opzioni.orologio) { const o = opzioni.orologio; mondo.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(o()); } static now() { return o(); } }; }
   vm.runInNewContext(involucroInFrancoforte(montaSportello(quale)), mondo);
   if (typeof gestore !== 'function') throw new Error('lo sportello montato «' + quale + '» non consegna a Bunny la funzione che riceve le richieste');
   /* una richiesta alla volta: così le richieste al magazzino contate sono quelle di questa richiesta */
@@ -142,4 +174,4 @@ async function sportelloMontato(quale, magazzino) {
   return { gestore, chiedi };
 }
 
-module.exports = { involucroInFrancoforte, CHIEDE_LUOGO, RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta, AMBIENTE_FINTO, magazzinoFinto, sportelloMontato };
+module.exports = { involucroInFrancoforte, CHIEDE_LUOGO, RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta, AMBIENTE_FINTO, magazzinoFinto, sportelloMontato, puntiNeiQuadranti };

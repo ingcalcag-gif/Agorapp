@@ -35,7 +35,7 @@
 })(typeof self !== 'undefined' ? self : this, function (radice) {
   'use strict';
   const TIPO = 'copia-sicurezza-eventi', VERSIONE = 1, GIRI = 600000, FRASE_MIN = 20;
-  const MAX_TESTA = 4096, PARTE = 2.5e6;
+  const MAX_TESTA = 4096, PARTE = 2.5e6, FILE_PARTE = 25;
   const STATO = 'riservato/stato.json', ELENCO = 'riservato/storico/elenco.json', CODICI = 'riservato/registro/codici.json';
   const COPIA = /^riservato\/storico\/copie\/(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8})\.json$/, RIGHE = /^riservato\/registro\/righe\/(.+)\.json$/;
   const LISTE = ['eventi', 'sospesi', 'nascosti', 'nascostiSospesi'];
@@ -157,22 +157,26 @@
     return { integra: !problemi.length, problemi, conti, file };
   }
 
-  /* ---------- Le parti di «ricostruisci» ---------- */
-  function parti(file, elenco, massimo) {
-    const max = massimo || PARTE, gruppi = [[]];
+  /* ---------- Le parti di «ricostruisci» ----------
+     Ogni parte ha un limite di caratteri e, dal 15/12/2026, un limite di file (quanti): lo sportello scrive un file per
+     viaggio nell'archiviazione, e a ogni richiesta ne ha pochi (sportelli/viaggi.js; il numero lo dà lo sportello,
+     MAX_FILE_PARTE). L'ultima parte porta l'elenco degli eventi. */
+  function parti(file, elenco, massimo, quanti) {
+    const max = massimo || PARTE, q = Number.isInteger(quanti) && quanti > 0 ? quanti : FILE_PARTE, gruppi = [[]];
     let n = 0;
+    const piena = piu => gruppi[gruppi.length - 1].length && (n + piu > max || gruppi[gruppi.length - 1].length >= q);
     for (const f of file) {
       if (f.percorso === STATO) continue;
-      if (gruppi[gruppi.length - 1].length && n + f.testo.length > max) { gruppi.push([]); n = 0; }
+      if (piena(f.testo.length)) { gruppi.push([]); n = 0; }
       gruppi[gruppi.length - 1].push(f); n += f.testo.length;
     }
     const ultimo = { percorso: STATO, testo: JSON.stringify({ eventi: elenco.eventi || [], sospesi: elenco.sospesi || [], nascosti: elenco.nascosti || [], nascostiSospesi: elenco.nascostiSospesi || [] }) };
-    if (gruppi[gruppi.length - 1].length && n + ultimo.testo.length > max) gruppi.push([]);
+    if (piena(ultimo.testo.length)) gruppi.push([]);
     gruppi[gruppi.length - 1].push(ultimo);
     return gruppi;
   }
   /* l'elenco dei file di una parte con le impronte, per il pacchetto firmato */
   async function impronte(gruppo) { const l = []; for (const f of gruppo) l.push({ percorso: f.percorso, impronta: await sha(f.testo) }); return l; }
 
-  return { TIPO, VERSIONE, GIRI, FRASE_MIN, STATO, ELENCO, CODICI, componi, ricomponi, cifra, decifra, intestazione, verifica, parti, impronte, sha };
+  return { TIPO, VERSIONE, GIRI, FRASE_MIN, STATO, ELENCO, CODICI, FILE_PARTE, componi, ricomponi, cifra, decifra, intestazione, verifica, parti, impronte, sha };
 });

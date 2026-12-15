@@ -38,11 +38,53 @@ const SPORTELLO = (() => {
   /* chiedi(contenuto) → ciò che lo sportello risponde. Un rifiuto diventa un errore con il motivo dello sportello.
      chiediFile(contenuto, file) manda accanto al pacchetto i file di una parte della copia di sicurezza, di cui il
      pacchetto porta le impronte («ricostruisci», T-054). */
-  async function chiedi(contenuto){ return risposta(await consegna(JSON.stringify(await firmato(contenuto)))); }
+  /* «occupato» (15/12/2026): lo sportello sta ancora portando nei file pubblici un'altra pubblicazione, e ne fa una alla
+     volta; dice tra quanti secondi riprovare. Si aspetta e si riprova con un pacchetto nuovo, al più tre volte: non ha
+     scritto nulla. seAspetta(f): f(true) quando comincia un'attesa, f(false) quando la richiesta è finita. */
+  let aspetto = null;
+  async function chiedi(contenuto){
+    let atteso = false;
+    try{
+      for(let giri = 0; ; giri++){
+        try{ return risposta(await consegna(JSON.stringify(await firmato(contenuto)))); }
+        catch(e){
+          if(e.motivo!=='occupato' || giri >= 3) throw e;
+          atteso = true; if(aspetto) aspetto(true);
+          await new Promise(r => setTimeout(r, Math.min(25, Math.max(1, Number(e.corpo && e.corpo.tra) || 5)) * 1000 + 500));
+        }
+      }
+    }finally{ if(atteso && aspetto) aspetto(false); }
+  }
   async function chiediFile(contenuto, file){ return risposta(await consegna(JSON.stringify({pacchetto:await firmato(contenuto), file}))); }
   function risposta(r){
     if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw errore((r.corpo && r.corpo.motivo) || 'guasto', r.corpo, r.stato);
     return r.corpo;
+  }
+  /* La sistemazione dei file pubblici (15/12/2026, T-065). Lo sportello fa pochi viaggi nell'archiviazione per ogni
+     richiesta (Bunny ne ammette 50: sportelli/viaggi.js). Quando una pubblicazione cambia più file pubblici di quanti ne
+     possa scrivere in una richiesta, lo sportello la registra subito nei suoi file riservati e risponde «allineato:
+     false» con quanti file restano; il resto si chiede con «allinea», un pacchetto firmato per volta, finché non ha
+     finito. Finché non ha finito, i telefoni vedono per intero la pubblicazione di prima.
+     allinea(avanza) → la risposta dell'ultimo passo; avanza(restano) a ogni passo. Se per cinque passi di fila il
+     lavoro non diminuisce, si ferma con il motivo «allineamento».
+     finisci(r, avanza): dopo una risposta r di «scrivi», «ripristina» o «ricostruisci», porta a termine la sistemazione
+     se serve. Se non ci riesce, l'errore ha il motivo «sistemazione»: l'operazione è registrata nello sportello, ma i
+     file pubblici non sono ancora tutti a posto (e.causa dice perché). */
+  async function allinea(avanza){
+    let meno = Infinity, fermi = 0;
+    for(let giri = 0; giri < 1000; giri++){
+      const r = await chiedi({operazione:'allinea'});
+      if(r.allineato!==false) return r;
+      if(avanza) avanza(r.restano);
+      if(r.restano < meno){ meno = r.restano; fermi = 0; } else if(++fermi >= 5) break;
+    }
+    throw errore('allineamento');
+  }
+  async function finisci(r, avanza){
+    if(!r || r.allineato!==false) return r;
+    if(avanza) avanza(r.restano);
+    try{ return await allinea(avanza); }
+    catch(e){ const x = errore('sistemazione'); x.causa = e; x.registrato = r; throw x; }
   }
 
   /* ---------- Solo per lo sportello di prova ---------- */
@@ -69,7 +111,7 @@ const SPORTELLO = (() => {
     },
     async svuota(){ logica = null; await MEM.file.delete('prova_sportello'); }
   };
-  return {chiedi, chiediFile, diProva, vero:() => vero, prova};
+  return {chiedi, chiediFile, allinea, finisci, seAspetta:f => { aspetto = f; }, diProva, vero:() => vero, prova};
 })();
 /* I rifiuti che parlano dello sportello e non del pacchetto (15/12/2026, T-065: emersi con l'allacciamento a Bunny).
    Valgono per tutti e tre gli sportelli; '' se il motivo non è uno di questi, e allora risponde la schermata.

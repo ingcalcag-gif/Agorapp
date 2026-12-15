@@ -32,16 +32,17 @@
    deposito {leggi, scrivi, togli, elenca}, ora, cripto e, per la porta firmata, pacchetto (nell'app pubblica manca:
    lì serve solo la porta aperta).
 
-   Nel browser si trova in window.AGR_MODULI.segnalazioniSportello (dopo segnalazione.js); in Node con require(). */
+   Nel browser si trova in window.AGR_MODULI.segnalazioniSportello (dopo segnalazione.js e sportelli/viaggi.js); in Node
+   con require(). */
 (function (radice, fabbrica) {
   const nodo = typeof module === 'object' && module.exports && typeof require === 'function';
-  const M = nodo ? { segnalazione: require('../sorgenti/moduli/segnalazione.js'), pacchetto: require('../sorgenti/moduli/pacchetto.js') } : (radice.AGR_MODULI || {});
-  const m = fabbrica(M.segnalazione, M.pacchetto, radice);
+  const M = nodo ? { segnalazione: require('../sorgenti/moduli/segnalazione.js'), pacchetto: require('../sorgenti/moduli/pacchetto.js'), viaggi: require('./viaggi.js') } : (radice.AGR_MODULI || {});
+  const m = fabbrica(M.segnalazione, M.pacchetto, M.viaggi, radice);
   if (nodo) module.exports = m;
   else (radice.AGR_MODULI = radice.AGR_MODULI || {}).segnalazioniSportello = m;
-})(typeof self !== 'undefined' ? self : this, function (S, P0, radice) {
+})(typeof self !== 'undefined' ? self : this, function (S, P0, V, radice) {
   'use strict';
-  if (!S) throw new Error('sportello delle segnalazioni: serve prima segnalazione.js');
+  if (!S || !V) throw new Error('sportello delle segnalazioni: servono prima segnalazione.js e viaggi.js');
 
   const VERSIONE = 1;
   const LIMITI = { ora: 20, giorno: 100, attesa: 300, bit: 16 };
@@ -57,10 +58,13 @@
   const iso = ms => new Date(ms).toISOString();
 
   function crea(o) {
-    const dep = o.deposito, ora = o.ora || (() => Date.now()), P = o.pacchetto || P0 || null;
+    const ora = o.ora || (() => Date.now()), P = o.pacchetto || P0 || null;
     const cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
     const L = Object.assign({}, LIMITI, o.limiti || {});
-    if (!dep) throw new Error('sportello delle segnalazioni: manca il deposito');
+    if (!o.deposito) throw new Error('sportello delle segnalazioni: manca il deposito');
+    /* il deposito con i viaggi contati (sportelli/viaggi.js, 15/12/2026): leggere le segnalazioni in attesa costa un
+       viaggio per segnalazione, e una richiesta ne ha pochi */
+    const conto = V.conta(o.deposito, o.tetto), dep = conto.deposito, liberi = conto.liberi;
     /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
        dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
        da vuoto. Prima, con l'elenco degli eventi rovinato, la pubblicazione seguente toglieva dall'archivio tutti gli altri
@@ -120,20 +124,33 @@
 
     /* ---------- La porta firmata: solo i dispositivi della Redazione ---------- */
     const OPERA = {
-      async segnalazioni() {
-        const nomi = (await dep.elenca(F.arrivate)).map(x => x.slice(F.arrivate.length).replace(/\.json$/, '')).filter(n => NOME.test(n)).sort();
-        const lista = [];
-        for (const n of nomi.slice(0, L.attesa)) {
+      /* Le segnalazioni in attesa, dalla più vecchia, a pagine (15/12/2026): tante quanti viaggi restano a questa
+         richiesta. «altre» dice che ne restano; «seguito» è l'ultima guardata, da rimandare come «dopo». */
+      async segnalazioni(c) {
+        if (c.dopo !== undefined && (typeof c.dopo !== 'string' || !NOME.test(c.dopo))) throw Object.assign(new Error('segnalazioni'), { rifiuto: { motivo: 'forma' } });
+        const tutte = (await dep.elenca(F.arrivate)).map(x => x.slice(F.arrivate.length).replace(/\.json$/, '')).filter(n => NOME.test(n)).sort();
+        const nomi = tutte.filter(n => !c.dopo || n > c.dopo).slice(0, L.attesa), lista = [];
+        let seguito = null, altre = false;
+        for (const n of nomi) {
+          if (seguito !== null && liberi() < 1) { altre = true; break; }
           const x = await leggiJson(F.arrivate + n + '.json', null, true);   // una busta rovinata non ferma la lettura delle altre
+          seguito = n;
           if (x && x.tipo === TIPO_ARRIVATA && x.nome === n && S.bustaValida(x.busta)) lista.push({ nome: n, arrivo: x.arrivo, busta: x.busta });
         }
-        return { segnalazioni: lista };
+        return { segnalazioni: lista, altre, seguito: altre ? seguito : null, attesa: tutte.length };
       },
+      /* Togliere le segnalazioni prese in carico. Un solo elenco dice quali ci sono ancora; poi un viaggio per ognuna,
+         finché ce ne sono (15/12/2026): «restano» sono i nomi non ancora toccati, da rimandare. */
       async presa(c) {
         if (!Array.isArray(c.nomi) || !c.nomi.length || c.nomi.length > L.attesa || c.nomi.some(n => typeof n !== 'string' || !NOME.test(n))) throw Object.assign(new Error('presa'), { rifiuto: { motivo: 'presa' } });
-        const tolte = [];
-        for (const n of c.nomi) if ((await dep.leggi(F.arrivate + n + '.json')) != null) { await dep.togli(F.arrivate + n + '.json'); tolte.push(n); }
-        return { tolte };
+        const presenti = new Set(await dep.elenca(F.arrivate)), tolte = [], restano = [];
+        for (const n of [...new Set(c.nomi)]) {
+          const f = F.arrivate + n + '.json';
+          if (!presenti.has(f)) continue;
+          if (tolte.length && liberi() < 1) { restano.push(n); continue; }
+          await dep.togli(f); tolte.push(n);
+        }
+        return { tolte, restano };
       }
     };
     async function firmata(testo, t) {
@@ -169,6 +186,7 @@
 
     /* ---------- Una richiesta alla volta ---------- */
     async function tratta(testo) {
+      conto.azzera();   // il conto dei viaggi nell'archiviazione riparte a ogni richiesta
       const t = ora();
       if (typeof testo !== 'string') return no(400, 'forma');
       let r = null;

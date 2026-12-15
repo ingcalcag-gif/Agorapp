@@ -20,11 +20,20 @@
       dell'archivio, l'evento il codice F dallo sportello degli eventi; nel magazzino ci sono l'indice e un quadrante
       nello spazio degli eventi, e l'elenco riservato, la copia datata e la busta del registro nello spazio riservato.
    5. L'app pubblica, aperta dallo stesso indirizzo, mostra l'evento, letto dalla zona degli eventi e non da cose finte.
-   6. Ogni richiesta arrivata a uno sportello ha fatto meno richieste al magazzino del tetto di Bunny (50, 10 insieme),
+   6. La sistemazione a passi, come la vede la Redazione (15/12/2026: Bunny ammette 50 richieste all'archiviazione per
+      ogni richiesta ricevuta, e lo sportello porta nei file pubblici a passi ciò che in una richiesta non ci sta).
+      Nello spazio riservato compare un elenco con altri 70 eventi inventati in 70 quadranti, con il segno che i file
+      pubblici non sono ancora a posto, come dopo una pubblicazione interrotta. «Pubblicazione» lo dice, con il tasto
+      «Finisci la sistemazione». Se l'archiviazione smette di rispondere, il riquadro resta, con il motivo; i telefoni
+      continuano a vedere per intero la pubblicazione di prima. Riprendendo, l'app chiede «allinea» finché serve, e l'app
+      pubblica legge l'indice nuovo. Poi una sospensione che deve riscrivere 70 quadranti: l'app mostra quanti file
+      restano, dice «non è più sulla mappa» soltanto quando è vero, e l'app pubblica non mostra più l'evento. Se intanto
+      lo sportello è occupato con la pubblicazione di un altro dispositivo, l'app aspetta e riprova da sola.
+   7. Ogni richiesta arrivata a uno sportello ha fatto meno richieste al magazzino del tetto di Bunny (50, 10 insieme),
       e le risposte degli sportelli sono arrivate all'app: nessuna è stata fermata dal browser.
-   Nessuna richiesta esce dal computer della prova; chiavi, frase ed evento sono inventati. */
+   Nessuna richiesta esce dal computer della prova; chiavi, frase ed eventi sono inventati. */
 'use strict';
-const { esito, eseguiDaSola, config, magazzinoFinto, sportelloMontato } = require('../comune.js');
+const { esito, eseguiDaSola, config, magazzinoFinto, sportelloMontato, puntiNeiQuadranti } = require('../comune.js');
 const { playwright, server, apri, giorno, pausa, eventiCaricati, giudizioProva } = require('./comune.js');
 
 const FRASE = 'una frase inventata per la prova';
@@ -158,7 +167,72 @@ async function prova() {
     const titoli = await pp.evaluate(() => [...document.querySelectorAll('#foglio-slot [data-ev]')].map(x => x.textContent).join(' | '));
     if (!/Primo evento inventato/.test(titoli)) err('l\'elenco dell\'app pubblica non ha l\'evento pubblicato: «' + titoli.slice(0, 200) + '»');
 
-    /* 6 */
+    /* 6: la sistemazione a passi */
+    {
+      const lettere = n => { let x = ''; do { x = String.fromCharCode(97 + n % 26) + x; n = Math.floor(n / 26); } while (n); return x; };
+      const leggi = k => { try { return JSON.parse(magazzino.file.get(k)); } catch (x) { return null; } };
+      /* ciò che i telefoni vedono: l'indice e i quadranti che nomina */
+      const visto = () => { const i = leggi(eventi + 'indice.json'), nominati = i ? Object.values(i.quadranti).map(q => eventi + q.file) : [];
+        return { nominati, mancano: nominati.filter(f => !magazzino.file.has(f)), testo: nominati.map(f => magazzino.file.get(f) || '').join('\n') }; };
+      const elencoRis = leggi(riservato + 'stato.json'), primo = elencoRis && elencoRis.eventi[0];
+      if (!primo) { err('sistemazione: manca l\'elenco riservato con il primo evento'); return e; }
+      const altri = puntiNeiQuadranti(71).filter(q => Math.abs(q[0] - primo.lat) > 0.3 || Math.abs(q[1] - primo.lng) > 0.4).slice(0, 70)
+        .map((q, i) => Object.assign({}, primo, { id: ('s' + lettere(i) + '2222222222222222').slice(0, 16) + '-provaaaa', titolo: 'Evento inventato della sistemazione ' + (i + 1), lat: q[0], lng: q[1] }));
+      magazzino.file.set(riservato + 'stato.json', JSON.stringify(Object.assign({}, elencoRis, { eventi: elencoRis.eventi.concat(altri) })));
+      magazzino.file.set(riservato + 'allineamento.json', JSON.stringify({ v: 1, quando: elencoRis.aggiornato, copia: 'pubblicazione-interrotta', indice: false, riscrivi: [] }));
+      if (!(await strumenti()) || !(await tocca(F + '[data-az="pubblica"]', 'pubblicazione'))) return e;
+      await aspetta(/I file pubblici non sono ancora tutti a posto[\s\S]*Finisci la sistemazione[\s\S]*Pubblicati · 71/, 'sistemazione: il riquadro in «Pubblicazione»');
+      /* l'archiviazione smette di rispondere dopo venti richieste */
+      const prima = viaggi.length;
+      magazzino.prima = (k, m, n) => { if (n > 20) throw new Error('archiviazione ferma'); return null; };
+      await tocca(F + '[data-az="pb-sistema"]', 'finisci la sistemazione, con l\'archiviazione che si ferma');
+      await aspetta(/I file pubblici non sono ancora tutti a posto[\s\S]*Lo sportello non è riuscito a lavorare nello spazio degli eventi: l.archiviazione non ha risposto, anche riprovando[\s\S]*Finisci la sistemazione/, 'sistemazione interrotta: il riquadro con il motivo');
+      magazzino.prima = null;
+      let v = visto();
+      if (v.mancano.length || v.nominati.length !== 1) err('sistemazione interrotta: i telefoni devono vedere ancora per intero la pubblicazione di prima (indice con ' + v.nominati.length + ' quadranti, ' + v.mancano.length + ' mancanti)');
+      if (!magazzino.file.has(riservato + 'allineamento.json')) err('sistemazione interrotta: il segno deve restare');
+      await tocca(F + '[data-az="pb-sistema"]', 'finisci la sistemazione');
+      await aspetta(/I file pubblici sono a posto: la mappa mostra l.ultima pubblicazione/, 'sistemazione finita');
+      if (/I file pubblici non sono ancora tutti a posto/.test(await testo())) err('a sistemazione finita il riquadro deve sparire');
+      v = visto();
+      if (v.mancano.length || v.nominati.length !== 71 || magazzino.file.has(riservato + 'allineamento.json')) err('sistemazione finita: l\'indice deve nominare 71 quadranti che ci sono, e il segno deve sparire (' + v.nominati.length + ' nominati, ' + v.mancano.length + ' mancanti)');
+      const passi = viaggi.slice(prima).filter(x => x.quale === 'eventi' && x.metodo === 'POST' && x.richieste > 10).length;
+      if (passi < 3) err('sistemazione: con 71 file da scrivere servono più richieste «allinea» (viste ' + passi + ')');
+      await pp.reload(); await pp.waitForSelector('[data-az="elenco"]');
+      /* l'app pubblica carica i quadranti della zona che guarda (Torino): lì c'è sempre il primo evento, e l'indice nuovo si legge senza errori */
+      if (!(await eventiCaricati(pp, 1)) || (await pp.evaluate(() => window.AGR.archivio().pubblici)) !== 1) err('sistemazione finita: l\'app pubblica deve continuare a mostrare l\'evento della sua zona: ' + JSON.stringify(await pp.evaluate(() => window.AGR.archivio())));
+
+      /* una sospensione che deve riscrivere 70 quadranti: gli altri eventi risultano corretti (nell'elenco riservato) */
+      const ora2 = leggi(riservato + 'stato.json');
+      magazzino.file.set(riservato + 'stato.json', JSON.stringify(Object.assign({}, ora2, { eventi: ora2.eventi.map(x => (x.id === primo.id ? x : Object.assign({}, x, { titolo: x.titolo + ' (corretto)' }))) })));
+      magazzino.prima = async () => { await pausa(12); return null; };   // un magazzino lento quanto basta per vedere l'avanzamento
+      await tocca(F + '[data-az="pb-aggiorna"]', 'aggiorna l\'elenco'); await pausa(600);
+      /* un altro dispositivo ha appena pubblicato, e i suoi file pubblici stanno ancora arrivando (il segno è fresco: ultimo
+         passo dodici secondi fa): lo sportello risponde «occupato», e l'app aspetta e riprova da sola */
+      const primaDiSospendere = viaggi.length;
+      /* il segno si mette quando la scheda dell'evento è già aperta, un attimo prima del tocco: su una macchina lenta
+         il tempo tra una schermata e l'altra non deve farlo invecchiare prima che il pacchetto parta */
+      const occupa = () => magazzino.file.set(riservato + 'allineamento.json', JSON.stringify({ v: 1, quando: ora2.aggiornato, copia: 'di-un-altro-dispositivo', indice: true, riscrivi: [], passo: new Date(Date.now() - 12000).toISOString() }));
+      if (await tocca(F + '[data-pbev="' + primo.id + '"]', 'il primo evento') && (occupa(), await tocca(F + '[data-az="pb-sospendi"]', 'sospendi'))) {
+        await aspetta(/Lo sportello sta finendo un.altra pubblicazione, e ne fa una alla volta: aspetto qualche secondo e riprovo/, 'sospensione con lo sportello occupato: l\'attesa');
+        if (!viaggi.slice(primaDiSospendere).some(x => x.quale === 'eventi' && x.stato === 422)) err('sospensione con lo sportello occupato: lo sportello doveva rispondere «occupato» (422)');
+        await aspetta(/Sistemo i file pubblici: restano \d+ file/, 'sospensione a passi: l\'avanzamento');
+        if (/non è più sulla mappa/.test(await testo())) err('sospensione a passi: «non è più sulla mappa» non si dice finché la sistemazione non è finita');
+        await aspetta(/Sospeso alle \d\d[:.]\d\d: non è più sulla mappa[\s\S]*Pubblicati · 70[\s\S]*Sospesi · 1/, 'sospensione a passi: la fine');
+      }
+      magazzino.prima = null;
+      v = visto();
+      if (v.mancano.length || v.nominati.length !== 70 || /Primo evento inventato/.test(v.testo) || magazzino.file.has(riservato + 'allineamento.json')) err('sospensione a passi: alla fine l\'indice nomina 70 quadranti che ci sono, e l\'evento sospeso non è in nessuno (' + v.nominati.length + ' nominati, ' + v.mancano.length + ' mancanti)');
+      if ([...magazzino.file.entries()].some(([k, t]) => k.startsWith(eventi) && /Primo evento inventato/.test(t))) err('sospensione a passi: l\'evento sospeso non deve restare in nessun file dello spazio degli eventi');
+      if ([...magazzino.file.keys()].filter(k => k.startsWith(eventi + 'quadranti/')).length !== 70) err('sospensione a passi: i quadranti di prima devono essere stati tolti');
+      await pp.reload(); await pp.waitForSelector('[data-az="elenco"]');
+      await pausa(1500);
+      try { await pp.waitForFunction(() => window.AGR && window.AGR.archivio && window.AGR.archivio().pubblici === 0 && !window.AGR.archivio().conservati.length, null, { timeout: 15000 }); }
+      catch (x) { err('sospensione a passi: l\'app pubblica non deve più mostrare l\'evento sospeso: ' + JSON.stringify(await pp.evaluate(() => window.AGR.archivio()))); }
+      e.note.push('sistemazione a passi: ' + passi + ' richieste «allinea» per 71 file; sospensione con 70 quadranti da riscrivere finita con «non è più sulla mappa»');
+    }
+
+    /* 7 */
     if (finte.length) err('fuori dal banco le app hanno chiesto le cose finte del repository: ' + [...new Set(finte)].slice(0, 4).join(', '));
     if (fermate.length) err('il browser ha fermato richieste verso gli sportelli o la zona degli eventi: ' + [...new Set(fermate)].slice(0, 4).join(' · '));
     const troppi = viaggi.filter(v => v.richieste > TETTO || v.insieme > INSIEME);

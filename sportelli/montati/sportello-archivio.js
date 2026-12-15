@@ -1,7 +1,7 @@
 /* Particity · sportello dell'archivio dei registri · script di Bunny «sportello-archivio» (https://sportello-archivio.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
-   (sportelli/bunny-archivio.js, sorgenti/moduli/pacchetto.js, sorgenti/moduli/file-cifrati.js, sportelli/archivio.js, sportelli/deposito-bunny.js).
-   Si incolla così com'è nello script di Bunny. Versione d23f62df84ad: è l'impronta di questo file, e lo sportello la
+   (sportelli/bunny-archivio.js, sorgenti/moduli/pacchetto.js, sorgenti/moduli/file-cifrati.js, sportelli/viaggi.js, sportelli/archivio.js, sportelli/deposito-bunny.js).
+   Si incolla così com'è nello script di Bunny. Versione 93665a5b56a3: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello dell'archivio dei registri su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-053).
@@ -74,9 +74,11 @@ import process from "node:process";
      chiuse) e «presa» (togliere quelle prese in carico). Dal blocco 14 lo usa anche lo sportello dell'archivio dei
      registri (sportelli/archivio.js, T-053): «archivia», «elenca», «scarica», «togli» e «codice»; e quello di
      pubblicazione ha due operazioni per la copia di sicurezza degli eventi (T-054): «immagine» (legge, a pagine, i file
-     riservati da copiare) e «ricostruisci» (riversa una copia di sicurezza in uno sportello vuoto). Ogni sportello
+     riservati da copiare) e «ricostruisci» (riversa una copia di sicurezza in uno sportello vuoto). Dal 15/12/2026
+     (T-065) lo sportello di pubblicazione ha anche «allinea»: finisce di portare nei file pubblici una pubblicazione che
+     non ci è stata tutta in una richiesta (Bunny ammette 50 richieste all'archiviazione per volta). Ogni sportello
      rifiuta le operazioni degli altri. */
-  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci'];
+  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea'];
   const IMPRONTA = /^[0-9a-f]{4}( [0-9a-f]{4}){3}$/, NUMERO = /^[0-9a-f]{32}$/, B64 = /^[A-Za-z0-9_-]+$/;
   const QUANDO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
@@ -394,6 +396,63 @@ import process from "node:process";
   return { esamina, descrivi };
 });
 
+/* I viaggi nell'archiviazione: il conto che ogni sportello tiene per ogni richiesta che riceve (15/12/2026, giorno 4
+   della Fase 2: voce T-065 del piano di adeguamento; documenti: sportelli/montati/LEGGIMI.md, «Il tetto dei cinquanta
+   viaggi», e docs/sportello-pubblicazione.md).
+
+   Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta ricevuta da uno script: la cinquantunesima è
+   respinta, e lo script si ferma dove si trova, magari a metà di un lavoro. Ogni lettura, scrittura, cancellazione o
+   elenco nell'archiviazione è una di quelle richieste: qui si chiama «viaggio». Misura del 14/12/2026 con lo sportello
+   degli eventi: una pubblicazione che deve riscrivere quaranta quadranti chiedeva novantuno viaggi; leggere il registro
+   delle fonti ne chiedeva uno per busta, la copia di sicurezza uno per file.
+
+   Per questo ogni sportello conta i viaggi che fa per ogni richiesta ricevuta e non comincia un lavoro che non potrebbe
+   finire: i lavori che possono essere lunghi si fanno a passi, e ogni risposta dice a chi chiede che cosa resta.
+
+   conta(deposito, tetto) → {deposito, spesi(), liberi(), azzera(), tetto}
+     deposito: lo stesso deposito ({leggi, scrivi, togli, elenca}), con i quattro gesti contati;
+     azzera(): da chiamare all'arrivo di ogni richiesta, prima di toccare l'archiviazione;
+     spesi(): i viaggi fatti da azzera() in poi. Se il deposito conta da sé le richieste vere, ritentativi compresi
+       (sportelli/deposito-bunny.js: fatte()), vale il suo conto; altrimenti si contano i gesti;
+     liberi(): quanti viaggi restano a questa richiesta, tolta la RISERVA;
+     tetto: il limite di chi fa girare lo sportello (Bunny: 50). Lo sportello di prova nel browser usa lo stesso, così
+       si comporta allo stesso modo; le prove possono darne uno più basso, mai sotto MINIMO.
+
+   La RISERVA sono i viaggi lasciati da parte per i ritentativi: un rifiuto passeggero dell'archiviazione costa fino a
+   due viaggi in più per gesto (tre tentativi in tutto). Chi lavora a passi comincia un gesto soltanto se liberi() dice
+   che ne restano; nel caso peggiore l'ultimo gesto e quello che chiude il lavoro vengono ritentati tutti e due fino in
+   fondo: quattro viaggi in più del previsto, che stanno nella riserva.
+
+   Nel browser e dentro Bunny si trova in AGR_MODULI.viaggi (prima dei file degli sportelli); in Node con require(). */
+(function (radice, fabbrica) {
+  const m = fabbrica();
+  if (typeof module === 'object' && module.exports) module.exports = m;
+  else (radice.AGR_MODULI = radice.AGR_MODULI || {}).viaggi = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const TETTO = 50;      // il limite di Bunny Edge Scripting per ogni richiesta ricevuta (documentazione letta il 14/12/2026)
+  const RISERVA = 6;     // viaggi tenuti da parte per i ritentativi
+  const MINIMO = 30;     // sotto questo tetto la parte fissa di una pubblicazione non ci starebbe
+
+  function conta(base, tetto) {
+    if (!base) throw new Error('sportello: manca il deposito');
+    const limite = Number.isInteger(tetto) && tetto >= MINIMO ? tetto : TETTO, bilancio = limite - RISERVA;
+    let gesti = 0, partenza = 0;
+    const suoConto = typeof base.fatte === 'function';
+    const contato = gesto => (...a) => { gesti++; return base[gesto](...a); };
+    const spesi = () => (suoConto ? base.fatte() - partenza : gesti);
+    return {
+      deposito: { leggi: contato('leggi'), scrivi: contato('scrivi'), togli: contato('togli'), elenca: contato('elenca') },
+      spesi, liberi: () => bilancio - spesi(),
+      azzera() { gesti = 0; partenza = suoConto ? base.fatte() : 0; },
+      tetto: limite
+    };
+  }
+
+  return { TETTO, RISERVA, MINIMO, conta };
+});
+
 /* Lo sportello dell'archivio dei registri (voce T-053 del piano di adeguamento; documento: docs/archivio.md).
 
    Libro mastro, § 1.1 (le tre condizioni dell'archivio: uno spazio riservato, separato e non raggiungibile dal pubblico;
@@ -432,16 +491,17 @@ import process from "node:process";
    altri sportelli. Chi la avvolge le dà deposito {leggi, scrivi, togli, elenca}, ora, cripto, pacchetto, file (il
    modulo dei file cifrati) e nome (il nome del servizio, con cui cominciano i nomi dei registri).
 
-   Nel browser si trova in window.AGR_MODULI.archivioSportello (dopo pacchetto.js e file-cifrati.js); in Node con
-   require(). */
+   Nel browser si trova in window.AGR_MODULI.archivioSportello (dopo pacchetto.js, file-cifrati.js e
+   sportelli/viaggi.js); in Node con require(). */
 (function (radice, fabbrica) {
   const nodo = typeof module === 'object' && module.exports && typeof require === 'function';
-  const M = nodo ? { pacchetto: require('../sorgenti/moduli/pacchetto.js'), file: require('../sorgenti/moduli/file-cifrati.js') } : (radice.AGR_MODULI || {});
-  const m = fabbrica(M.pacchetto, M.file || M.fileCifrati, radice);
+  const M = nodo ? { pacchetto: require('../sorgenti/moduli/pacchetto.js'), file: require('../sorgenti/moduli/file-cifrati.js'), viaggi: require('./viaggi.js') } : (radice.AGR_MODULI || {});
+  const m = fabbrica(M.pacchetto, M.file || M.fileCifrati, M.viaggi, radice);
   if (nodo) module.exports = m;
   else (radice.AGR_MODULI = radice.AGR_MODULI || {}).archivioSportello = m;
-})(typeof self !== 'undefined' ? self : this, function (P0, F0, radice) {
+})(typeof self !== 'undefined' ? self : this, function (P0, F0, V, radice) {
   'use strict';
+  if (!V) throw new Error('sportello dell\'archivio: serve prima viaggi.js');
 
   const VERSIONE = 1;
   const LIMITI = { dimensione: 10 * 1024 * 1024, numero: 1000 };   // decisione del 27/11/2026, n. 5
@@ -492,10 +552,13 @@ import process from "node:process";
   const esadecimale = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 
   function crea(o) {
-    const dep = o.deposito, ora = o.ora || (() => Date.now()), P = o.pacchetto || P0, FC = o.file || F0, servizio = String(o.nome || '');
+    const ora = o.ora || (() => Date.now()), P = o.pacchetto || P0, FC = o.file || F0, servizio = String(o.nome || '');
     const cripto = o.cripto || radice.crypto || (typeof globalThis === 'object' ? globalThis.crypto : null);
     const L = Object.assign({}, LIMITI, o.limiti || {});
-    if (!dep || !P || !FC || !servizio) throw new Error('sportello dell\'archivio: mancano deposito, pacchetto, modulo dei file o nome');
+    if (!o.deposito || !P || !FC || !servizio) throw new Error('sportello dell\'archivio: mancano deposito, pacchetto, modulo dei file o nome');
+    /* il deposito con i viaggi contati (sportelli/viaggi.js, 15/12/2026): scaricare le buste del registro costa un viaggio
+       per busta, e una richiesta ne ha pochi */
+    const conto = V.conta(o.deposito, o.tetto), dep = conto.deposito, liberi = conto.liberi;
     const MAX_RICHIESTA = P.MAX_CARATTERI + Math.ceil(L.dimensione * 4 / 3) + 1000;
     /* Un file riservato che c'è ma non si legge, o che non ha la forma attesa (scrittura interrotta, guasto
        dell'archiviazione), non vale come un file che non c'è: lo sportello si ferma e dice quale file, invece di ripartire
@@ -549,12 +612,19 @@ import process from "node:process";
           if (c.dopo !== undefined && (typeof c.dopo !== 'string' || !NOME_COPIA.test(c.dopo))) throw rifiuto('forma');
           const tutte = await buste(), via = tutte.filter(n => !c.dopo || n > c.dopo), fuori = [];
           let n = 0;
+          /* a pagine di al più tre milioni di caratteri e di tante buste quanti viaggi restano a questa richiesta
+             (15/12/2026); «seguito» è l'ultima busta guardata, da rimandare come «dopo» */
+          let seguito = null, altre = false;
           for (const nome of via) {
-            const testo = await dep.leggi(RIGHE + nome + '.json'); if (testo == null) continue;
-            if (fuori.length && n + testo.length > MAX_PAGINA) break;
-            fuori.push({ nome, testo }); n += testo.length;
+            if (seguito !== null && liberi() < 1) { altre = true; break; }
+            const testo = await dep.leggi(RIGHE + nome + '.json');
+            if (testo != null) {
+              if (fuori.length && n + testo.length > MAX_PAGINA) { altre = true; break; }
+              fuori.push({ nome, testo }); n += testo.length;
+            }
+            seguito = nome;
           }
-          return { buste: fuori, altre: fuori.length < via.length };
+          return { buste: fuori, altre, seguito: altre ? seguito : null };
         }
         if (!tipoNome(c.nome, servizio) || !(await elenco()).file[c.nome]) throw rifiuto('manca');
         const x = await leggiJson(F.file + c.nome + '.json', null);
@@ -578,6 +648,7 @@ import process from "node:process";
 
     /* ---------- La porta: una richiesta alla volta ---------- */
     async function tratta(testo) {
+      conto.azzera();   // il conto dei viaggi nell'archiviazione riparte a ogni richiesta
       const t = ora();
       if (typeof testo !== 'string' || testo.length > MAX_RICHIESTA) return no(400, 'forma');
       let r; try { r = JSON.parse(testo); } catch (e) { return no(400, 'forma'); }
@@ -731,7 +802,7 @@ import process from "node:process";
 const NOME = "Particity";
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "d23f62df84ad";
+const VERSIONE_SPORTELLO = "93665a5b56a3";
 const amb = k => process.env[k] || '';
 /* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
    dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:
