@@ -20,10 +20,11 @@ const quandoPb = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLo
 const giornoOra = v => { const g = String(v||'').split('T'); return g[0] ? dIso(g[0]).toLocaleDateString(dloc(), {weekday:'short', day:'numeric', month:'short'})+' · '+(g[1]||'') : ''; };
 const quandoEv = ev => giornoOra(ev.inizio);
 function errorePb(e){
-  const c = (e && e.corpo) || {};
+  const c = (e && e.corpo) || {}, dello = rifiutoSportello(e);
+  if(dello) return dello;   /* un rifiuto che parla dello sportello: file delle chiavi, luogo, variabili, guasto (sportello-prova.js) */
   const T = {
     chiavi:() => tr('Per pubblicare servono le chiavi della Redazione: Strumenti della redazione → Chiavi.'),
-    sconosciuto:() => SPORTELLO.diProva() ? tr('Lo sportello di prova non conosce ancora questo dispositivo: tocca «Consegna le chiavi allo sportello di prova».') : tr('Lo sportello non conosce questo dispositivo: vanno consegnate le sue chiavi pubbliche.'),
+    sconosciuto:() => tr('Lo sportello di prova non conosce ancora questo dispositivo: tocca «Consegna le chiavi allo sportello di prova».'),
     revocata:() => tr('La firma di questo dispositivo è revocata: lo sportello non la accetta più.'),
     firma:() => tr('Lo sportello ha rifiutato la firma.'),
     fermo:() => tr('Troppe firme sbagliate: lo sportello non risponde a questo dispositivo fino alle {o}.',{o:oraPb(c.fino)}),

@@ -2,7 +2,7 @@
 
 Voci T-034 e T-037 del piano di adeguamento. Libro mastro: § 2.4 («Le chiavi»: la firma della Redazione consente soltanto di pubblicare eventi e la sua parte segreta non lascia il dispositivo della redazione; nessuna chiave nel codice né in una chat), § 3.11 (archivio della redazione con copia di sicurezza cifrata), § 3.14 (le password degli eventi nascosti si cancellano quando l'evento finisce), §§ 2.4 e 6.5 (marcatore invisibile negli identificativi).
 
-Il codice sta in `sorgenti/moduli/chiavi.js` (le chiavi) e in `sorgenti/redazione/chiavi-viste.js` (le schermate). Entra soltanto nell'app della redazione. Le prove sono `prove/chiavi-redazione.js` e `prove/browser/redazione.js`. Come la chiave di firma si usa per pubblicare, e come le parti pubbliche e l'avviso di revoca arrivano allo sportello, è in `docs/sportello-pubblicazione.md` (T-038).
+Il codice sta in `sorgenti/moduli/chiavi.js` (le chiavi), in `sorgenti/moduli/elenco-chiavi.js` (il file per gli sportelli, dal 15/12/2026) e in `sorgenti/redazione/chiavi-viste.js` (le schermate). Entra soltanto nell'app della redazione. Le prove sono `prove/chiavi-redazione.js`, `prove/elenco-chiavi.js`, `prove/browser/redazione.js` e `prove/browser/allacciamento.js`. Come la chiave di firma si usa per pubblicare, e come le parti pubbliche e l'avviso di revoca arrivano allo sportello, è in `docs/sportello-pubblicazione.md` (T-038).
 
 ## Le regole
 
@@ -47,11 +47,23 @@ La firma è di ogni dispositivo. Da una copia di riserva si può:
 
 «Copia» e «Scarica» nella schermata «Chiavi» danno un piccolo testo in JSON (`chiavi-pubbliche-AAAA-MM-GG.json`) con il nome del dispositivo, la data, la parte pubblica della firma e quella della cifratura, ciascuna con la sua impronta (16 cifre esadecimali, a gruppi di quattro: servono a confrontarle a voce). Non contengono nulla di segreto. Gli sportelli le ricevono nell'elenco delle chiavi ammesse (`docs/sportello-pubblicazione.md`); dal blocco 13 la voce di ogni dispositivo tiene anche la parte pubblica di cifratura, che lo sportello delle segnalazioni dà al telefono come lucchetto (decisione del 26/11/2026). Nel codice e nel repository non c'è nessuna chiave, nemmeno questa.
 
+## Il file per gli sportelli: `chiavi.json`
+
+Dal 15/12/2026 (T-065) la schermata «Chiavi» ha «File per gli sportelli» → «Prepara chiavi.json». Gli sportelli accettano soltanto i dispositivi scritti in un file, `chiavi.json`, che sta nello spazio riservato e che nessun pacchetto può cambiare: lo mette lì a mano il Responsabile infrastruttura, dal pannello di Bunny. Prima andava scritto a mano a partire dalle parti pubbliche; ora lo prepara l'app, in tre passi:
+
+1. **L'elenco di partenza.** La prima volta è vuoto. Dalla seconda volta si scarica dallo spazio riservato il file in uso e lo si apre qui, così i dispositivi già ammessi e le revoche restano.
+2. **Che cosa aggiungere.** Questo dispositivo, con un tocco; un altro dispositivo, scegliendo il file delle sue parti pubbliche (`chiavi-pubbliche-AAAA-MM-GG.json`); una revoca, scegliendo il file dell'avviso (`revoca-AAAA-MM-GG.json`).
+3. **Il file.** «Scarica chiavi.json». Va caricato nello spazio riservato così com'è, fuori da ogni cartella, con quel nome esatto, al posto di quello di prima. Finché non è lì, per gli sportelli non cambia nulla.
+
+Le regole sono quelle dello sportello (`docs/sportello-pubblicazione.md`, «Le chiavi ammesse»): l'impronta deve essere quella della parte pubblica; una firma revocata non si riammette; la revoca toglie il dispositivo dagli ammessi. Un file sbagliato (le parti pubbliche al posto dell'elenco, la copia di riserva al posto delle parti pubbliche, un file con una lettera cambiata) è rifiutato con il motivo, e l'elenco resta com'era. L'elenco che si sta preparando sta soltanto nella pagina aperta: non si salva sul dispositivo e sparisce ricaricando. Nel file ci sono soltanto parti pubbliche; il nome di un dispositivo è il solo testo scelto da una persona.
+
+Chi fa che cosa, con più dispositivi: ogni dispositivo scarica le proprie parti pubbliche e le consegna al Responsabile infrastruttura (non contengono nulla di segreto); il Responsabile infrastruttura prepara il file dal suo dispositivo e lo carica.
+
 ## La revoca
 
 «Revoca questo dispositivo» cancella le chiavi dal dispositivo (anche la copia di riserva che teneva) e lascia soltanto l'avviso di revoca: tipo, nome del dispositivo, impronta della firma, data. L'avviso si scarica e si consegna agli sportelli, che da quel momento rifiutano quella firma. Per un dispositivo perso, l'avviso si prepara da un altro dispositivo che lo conosce («Altri dispositivi della Redazione»).
 
-La revoca vale davvero quando lo sportello toglie la parte pubblica dal suo elenco (blocco 9): fino ad allora questa schermata prepara soltanto l'avviso.
+La revoca vale davvero quando il dispositivo esce dall'elenco degli sportelli: con lo sportello di prova subito; su Bunny quando il Responsabile infrastruttura carica nello spazio riservato il file `chiavi.json` con la revoca dentro («Il file per gli sportelli», qui sopra). Fino ad allora questa schermata prepara soltanto l'avviso.
 
 ## Il registro delle fonti
 

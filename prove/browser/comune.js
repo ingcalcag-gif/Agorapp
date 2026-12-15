@@ -35,6 +35,13 @@ function server(uscita = 'pubblica', opzioni = {}) {
     ['/prova/archivio/', path.join(RADICE, 'prova', 'archivio')]];
   /* come su githack, dallo stesso indirizzo si apre anche l'altra app: serve alle prove dello sportello di prova (T-038) */
   if (!opzioni.base) for (const altra of ['pubblica', 'redazione']) if (altra !== uscita) radici.push(['/dist/' + altra + '/', path.join(DIST, altra)]);
+  /* opzioni.insieme: fuori dal banco, anche l'altra app accanto alla prima, sotto lo stesso indirizzo, come le porta il
+     fattorino nello spazio delle prove (/prove/<ramo>/pubblica/ e /prove/<ramo>/redazione/): serve alla prova
+     dell'allacciamento (15/12/2026) */
+  if (opzioni.base && opzioni.insieme) {
+    if (!base.endsWith('/' + uscita + '/')) throw new Error('server di prova: con «insieme» il percorso finisce con il nome dell\'app');
+    for (const altra of ['pubblica', 'redazione']) if (altra !== uscita) radici.push([base.slice(0, -(uscita.length + 1)) + altra + '/', path.join(DIST, altra)]);
+  }
   /* opzioni.file: una funzione che dà i file dell'app come {percorso: testo o Buffer}, al posto di quelli di dist/: serve
      alle prove che cambiano versione dell'app o un suo file (service worker, T-029). Le intestazioni sono quelle di un
      server vero: i file si possono tenere, ma vanno ricontrollati. */

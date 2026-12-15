@@ -25,7 +25,7 @@ const VIETATI = [
   [/XLSX|sheetjs|SheetJS|File Excel letti e scritti|MODULI\.excel|AGR_MODULI\)?\.excel/, 'file Excel della Redazione'],
   [/\bmz[A-Z]\w*|data-mz|clickMisure|misureConta|apriMisure|pagina-misure|sez-misure|MZ_KPI/, 'Misure'],
   [/foglioStorico|\bregistra\(|OP_STORICO|data-sh=/, 'storico delle operazioni'],
-  [/FOGLI_RED|clickRed|azioneRed|inputRed|cambioRed|\bCHIAVI\b|fChiavi|fVerifica|fileRed|AGR_MODULI\)?\.chiavi|MODULI\.chiavi/, 'chiavi e strumenti della Redazione'],
+  [/FOGLI_RED|clickRed|azioneRed|inputRed|cambioRed|\bCHIAVI\b|fChiavi|fVerifica|fileRed|AGR_MODULI\)?\.chiavi|MODULI\.chiavi|elencoChiavi|rifiutoSportello/, 'chiavi e strumenti della Redazione'],
   [/\bSPORTELLO\b|\bPB\b|fPubblica|fEventoForm|azionePubblica|clickPubblica|data-az="pb-|data-pbev|MODULI\.(?:sportello|pacchetto|regioni)|AGR_MODULI\)?\.(?:sportello|pacchetto|regioni)|pacchetto-redazione|copia-pubblicazione/, 'pubblicazione firmata e sportello'],
   [/@red\b|@pub\b|@fine\b/, 'segni del montaggio rimasti'],
 ];
@@ -73,6 +73,7 @@ function prova() {
   for (const [re, che] of [[/FOGLI_RED/, 'gli strumenti'], [/function fChiavi/, 'la schermata delle chiavi'], [/function disegnaMisure/, 'le Misure'], [/function foglioStorico/, 'lo storico']])
     if (!re.test(red['app.js'])) err('dist/redazione/app.js: mancano ' + che);
   if (!/AGR_MODULI \|\| \{\}\)\.chiavi/.test(red['moduli.js'])) err('dist/redazione/moduli.js: manca il modulo delle chiavi');
+  if (!/AGR_MODULI \|\| \{\}\)\.elencoChiavi/.test(red['moduli.js']) || !/function fChiaviElenco/.test(red['app.js'])) err('dist/redazione: manca ciò che prepara il file delle chiavi ammesse dagli sportelli (modulo o schermata)');
   if (/@red\b|@pub\b|@fine\b/.test(red['app.js'] + red['index.html'] + red['app.css'])) err('dist/redazione: sono rimasti i segni del montaggio');
   if (/agorapp2024|ADMIN_PW|adminpw/.test(red['app.js'] + red['index.html'])) err('dist/redazione: c\'è ancora la password scritta nel codice');
   if (!/<meta name="robots" content="noindex, nofollow">/.test(red['index.html'])) err('dist/redazione/index.html: non chiede ai motori di ricerca di non essere indicizzata');

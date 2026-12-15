@@ -208,7 +208,9 @@ const JS_MODULI = ['testo.js', 'memoria.js', 'eventi.js', 'nascosti.js', 'quadra
 // degli eventi nascosti (T-045, decisione del 25/11/2026); i nomi di persona nei testi degli eventi, per gli strumenti dei
 // diritti delle persone (T-047-T-049).
 // Dal blocco 14: il controllo dei file cifrati dell'archivio dei registri (T-053) e la copia di sicurezza degli eventi (T-054).
-const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js'];
+// Dal 15/12/2026 (T-065): l'elenco delle chiavi ammesse dagli sportelli, cioè il file «chiavi.json» che la schermata
+// «Chiavi» prepara per lo spazio riservato; usa pacchetto.js, quindi viene dopo.
+const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'elenco-chiavi.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js'];
 // Solo nell'app della redazione, finché non c'è Bunny (T-065): la logica dello sportello di pubblicazione, che lo sportello
 // di prova fa girare nel browser (T-038), e i confini delle regioni che le servono per i numeri dell'indice.
 // Dal blocco 14 anche la logica dello sportello dell'archivio dei registri (T-053).

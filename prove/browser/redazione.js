@@ -104,6 +104,48 @@ async function prova() {
       const pub = await scarica(F + '[data-az="chiavi-pubbliche-file"]', 'parti pubbliche');
       if (pub) { let j = null; try { j = JSON.parse(pub.dati.toString('utf8')); } catch (x) { /* sotto */ }
         if (!j || j.tipo !== CHIAVI.TIPO_PUBBLICHE || !j.firma || !j.firma.pubblica || !j.cifratura || Object.keys(j).some(k => !['tipo', 'v', 'dispositivo', 'creato', 'firma', 'cifratura'].includes(k))) err('parti pubbliche: il file non è quello atteso'); }
+      /* il file per gli sportelli, «chiavi.json» (15/12/2026, T-065): l'elenco in uso, un altro dispositivo, una revoca,
+         i file sbagliati; nomi dei dispositivi e nomi dei file, che vengono da fuori, restano testo */
+      if (pub && await tocca(F + '[data-az="chiavi-elenco"]', 'file per gli sportelli')) {
+        const D = () => { const m = new Map(); return { leggi: async k => m.get(k), scrivi: async (k, v) => { m.set(k, v); }, togli: async k => { m.delete(k); } }; };
+        const NOME2 = '<i id="el-ostile">Secondo</i>', altro = CHIAVI.crea({ deposito: D() }); await altro.genera(FRASE, FRASE, NOME2);
+        const pub2 = await altro.pubbliche(), avviso2 = altro.avvisoRevoca(NOME2, pub2.firma.impronta);
+        const foglio = async () => (await p.locator(F).innerText().catch(() => '')).replace(/\s+/g, ' ');
+        const scegli = async (az, nome, testo) => { if (!(await tocca(F + '[data-az="' + az + '"]', 'file per gli sportelli, ' + az))) return; await p.setInputFiles('#fileRed', { name: nome, mimeType: 'application/json', buffer: Buffer.from(testo) }); await pausa(700); };
+        /* le etichette dei gruppi sono scritte in maiuscolo dallo stile: il confronto non guarda maiuscole e minuscole */
+        const deve = async (re, che) => { const t = await foglio(); if (!new RegExp(re.source, 'i').test(t)) err('file per gli sportelli, ' + che + ': atteso «' + re.source + '», trovato «' + t.slice(0, 420) + '»'); };
+        await deve(/L.elenco è vuoto/, 'all\'inizio');
+        await scegli('el-apri', 'chiavi-pubbliche.json', pub.dati.toString('utf8'));
+        await deve(/Questo file non è un elenco delle chiavi ammesse/, 'le parti pubbliche scelte come elenco in uso');
+        await scegli('el-altro', 'copia-chiavi.json', (await altro.copia()).testo);
+        await deve(/Questo file non contiene le parti pubbliche di un dispositivo/, 'la copia di riserva scelta come parti pubbliche');
+        await scegli('el-altro', 'chiavi-pubbliche-altro.json', JSON.stringify(pub2, null, 1));
+        await deve(/Ammessi · 1/, 'un altro dispositivo dal file delle sue parti pubbliche');
+        if (await p.locator('#el-ostile').count() || !(await foglio()).includes(NOME2)) err('file per gli sportelli: il nome di un dispositivo letto da un file deve restare testo');
+        await tocca(F + '[data-az="el-questo"]', 'file per gli sportelli, questo dispositivo');
+        await deve(/Ammessi · 2[\s\S]*Portatile di prova · questo dispositivo/, 'questo dispositivo');
+        if (!(await p.locator(F + '[data-az="el-questo"]').isDisabled().catch(() => false))) err('file per gli sportelli: con questo dispositivo già nell\'elenco il tasto per aggiungerlo deve spegnersi');
+        await scegli('el-revoca', 'chiavi-pubbliche-altro.json', JSON.stringify(pub2));
+        await deve(/Questo file non è un avviso di revoca/, 'le parti pubbliche scelte come avviso di revoca');
+        await scegli('el-revoca', 'revoca.json', JSON.stringify(avviso2));
+        await deve(/Ammessi · 1[\s\S]*Revocati · 1/, 'la revoca dal file dell\'avviso');
+        await scegli('el-altro', 'chiavi-pubbliche-altro.json', JSON.stringify(pub2));
+        await deve(/tra le revocate: non si può riammettere/, 'un dispositivo revocato aggiunto di nuovo');
+        const el = await scarica(F + '[data-az="el-scarica"]', 'chiavi.json');
+        if (el) {
+          let j = null; try { j = JSON.parse(el.dati.toString('utf8')); } catch (x) { /* sotto */ }
+          if (el.nome !== 'chiavi.json') err('file per gli sportelli: il file scaricato si deve chiamare chiavi.json, non «' + el.nome + '»');
+          if (!j || Object.keys(j).join() !== 'ammesse,revocate' || j.ammesse.length !== 1 || j.ammesse[0].dispositivo !== 'Portatile di prova' || j.ammesse[0].pubblica !== JSON.parse(pub.dati.toString('utf8')).firma.pubblica ||
+            j.revocate.length !== 1 || j.revocate[0].impronta !== pub2.firma.impronta) err('file per gli sportelli: il file scaricato non ha un ammesso e un revocato come l\'elenco sullo schermo');
+          await tocca(F + '[data-az="el-vuota"]', 'file per gli sportelli, ricomincia');
+          await deve(/L.elenco è vuoto/, 'dopo «Ricomincia da un elenco vuoto»');
+          await scegli('el-apri', '<b id="el-file">chiavi</b>.json', el.dati.toString('utf8'));
+          await deve(/Elenco aperto: 1 dispositivo ammesso, 1 revoca\.[\s\S]*|Ammessi · 1[\s\S]*Revocati · 1/, 'l\'elenco in uso riaperto');
+          await deve(/Ammessi · 1[\s\S]*Revocati · 1/, 'l\'elenco in uso riaperto');
+          if (await p.locator('#el-file').count() || !(await foglio()).includes('<b id="el-file">chiavi</b>.json')) err('file per gli sportelli: il nome del file scelto deve restare testo');
+        }
+        if (!(await tocca(F + '[data-az="chiavi"]', 'file per gli sportelli, ritorno alle chiavi')) || !(await p.locator(F + '[data-az="chiavi-copia"]').count())) err('file per gli sportelli: la croce deve riportare alla schermata «Chiavi»');
+      }
       /* ricaricando la pagina le chiavi restano */
       if (await strumenti() && !/Dispositivo: Portatile di prova/.test(await p.locator(F + '[data-az="chiavi"] .meta').innerText())) err('chiavi: ricaricando la pagina le chiavi non ci sono più');
     }
@@ -191,7 +233,7 @@ async function prova() {
     if (await strumenti() && await tocca(F + '[data-az="admin-storico"]', 'storico')) {
       await pausa(400);
       const voci = await p.locator('.sh-voce b').allInnerTexts();
-      for (const v of ['Chiavi create', 'Copia di riserva delle chiavi scaricata', 'Evento pubblicato', 'Misure esportate in Excel']) if (!voci.includes(v)) err('storico: manca «' + v + '» (' + voci.join(' · ') + ')');
+      for (const v of ['Chiavi create', 'Copia di riserva delle chiavi scaricata', 'File delle chiavi ammesse dagli sportelli scaricato', 'Evento pubblicato', 'Misure esportate in Excel']) if (!voci.includes(v)) err('storico: manca «' + v + '» (' + voci.join(' · ') + ')');
     }
     if (await strumenti() && await tocca(F + '[data-az="chiavi"]', 'chiavi') && await tocca(F + '[data-az="chiavi-revoca"]', 'revoca')) {
       await tocca(F + '[data-az="chiavi-revoca-ok"]', 'revoca, conferma'); await pausa(800);

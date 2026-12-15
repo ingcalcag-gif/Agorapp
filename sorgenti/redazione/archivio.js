@@ -35,7 +35,7 @@ const ARCH = (() => {
   const diProva = () => !vero && !!SPORTELLO_PROVA_DOVE && !!MEM.file && !!MODULI.archivioSportello;
   let logica = null;
   const sportello = () => logica || (logica = MODULI.archivioSportello.crea({deposito:depositoProva(), pacchetto:MODULI.pacchetto, file:MODULI.fileCifrati, nome:NOME}));
-  function errore(motivo, corpo){ const e = new Error('archivio: '+motivo); e.motivo = motivo; e.corpo = corpo||null; return e; }
+  function errore(motivo, corpo, stato){ const e = new Error('archivio: '+motivo); e.motivo = motivo; e.corpo = corpo||null; e.stato = stato||0; return e; }
   async function consegna(testo){
     if(vero){
       let r; try{ r = await fetch(vero, {method:'POST', body:testo, headers:{'content-type':'application/json'}, credentials:'omit', cache:'no-store', redirect:'error', referrerPolicy:'no-referrer'}); }catch(e){ throw errore('rete'); }
@@ -51,7 +51,7 @@ const ARCH = (() => {
     if(!s.ci_sono) throw errore('chiavi');
     const p = await MODULI.pacchetto.forma(contenuto, {firma:CHIAVI.firma, dispositivo:{nome:s.dispositivo, impronta:s.firma.impronta}});
     const r = await consegna(JSON.stringify(dati===undefined ? p : {pacchetto:p, dati}));
-    if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw errore((r.corpo && r.corpo.motivo) || 'guasto', r.corpo);
+    if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw errore((r.corpo && r.corpo.motivo) || 'guasto', r.corpo, r.stato);
     return r.corpo;
   }
   return {chiedi, disponibile:() => !!vero || diProva(), diProva};
@@ -65,7 +65,9 @@ function codiceRegistro(serie, locale){
 }
 const numeroCodice = c => parseInt(String(c||'').replace(/^[A-Z]+-/, ''), 10) || 0;
 function erroreCodice(e, cosa){
-  const m = e && e.motivo;
+  const m = e && e.motivo, dello = rifiutoSportello(e);
+  /* un rifiuto che parla dello sportello (file delle chiavi, luogo, variabili, guasto): la sua frase, più ciò che non è successo */
+  if(dello) return dello+' '+tr('Senza il codice {c} non è salvato.',{c:cosa});
   return m==='sconosciuto' ? tr('Lo sportello dell’archivio non conosce ancora questo dispositivo, e senza il codice {c} non si salva: consegna le chiavi (Pubblicazione → «Consegna le chiavi allo sportello di prova»).',{c:cosa})
     : m==='chiavi' ? tr('Per avere il codice {c} servono le chiavi della Redazione: Strumenti della redazione → Chiavi.',{c:cosa})
     : m==='rete' ? tr('Lo sportello dell’archivio non risponde, e senza il codice {c} non si salva: controlla la connessione e riprova.',{c:cosa})
@@ -79,10 +81,11 @@ function daB64Ar(s){ const t = atob(String(s).replace(/-/g, '+').replace(/_/g, '
 const hexAr = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 const LIMITE_AR = () => (MODULI.archivioSportello||{LIMITI:{dimensione:10485760}}).LIMITI.dimensione;
 function erroreAr(e){
-  const m = e && e.motivo, c = (e && e.corpo) || {};
+  const m = e && e.motivo, c = (e && e.corpo) || {}, dello = rifiutoSportello(e);
+  if(dello) return dello;
   const T = {
     chiavi:() => tr('Per l’archivio servono le chiavi della Redazione: Strumenti della redazione → Chiavi.'),
-    sconosciuto:() => ARCH.diProva() ? tr('Lo sportello di prova non conosce ancora questo dispositivo: Pubblicazione → «Consegna le chiavi allo sportello di prova».') : tr('Lo sportello dell’archivio non conosce questo dispositivo: vanno consegnate le sue chiavi pubbliche.'),
+    sconosciuto:() => tr('Lo sportello di prova non conosce ancora questo dispositivo: Pubblicazione → «Consegna le chiavi allo sportello di prova».'),
     revocata:() => tr('La firma di questo dispositivo è revocata: lo sportello non la accetta più.'),
     firma:() => tr('Lo sportello ha rifiutato la firma.'),
     fermo:() => tr('Troppe firme sbagliate: lo sportello non risponde a questo dispositivo fino alle {o}.',{o:oraPb(c.fino)}),

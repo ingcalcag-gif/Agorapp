@@ -11,6 +11,7 @@ const OP_STORICO = {
   entra:['accessi','Entrata nell’area riservata'], esci:['accessi','Uscita dall’area riservata'],
   'chiavi-crea':['accessi','Chiavi create'], 'chiavi-ripristina':['accessi','Chiavi ripristinate da una copia'], 'chiavi-aggiungi':['accessi','Dispositivo aggiunto da una copia'],
   'chiavi-copia':['accessi','Copia di riserva delle chiavi scaricata'], 'chiavi-revoca':['accessi','Chiavi di questo dispositivo revocate'],
+  'chiavi-elenco':['accessi','File delle chiavi ammesse dagli sportelli scaricato'],
   'cassaforte-copia':['accessi','Copia della cassaforte scaricata'], 'cassaforte-riporta':['accessi','Cassaforte riportata da una copia'],
   crea:['eventi','Evento creato'], modifica:['eventi','Evento modificato'], elimina:['eventi','Evento eliminato'], ripristina:['eventi','Eventi ripristinati'],
   pubblica:['eventi','Evento pubblicato'], correggi:['eventi','Correzione pubblicata'], sospendi:['eventi','Evento sospeso'], riattiva:['eventi','Evento riattivato'], ritira:['eventi','Evento ritirato prima della fine'],

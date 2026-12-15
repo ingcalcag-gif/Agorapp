@@ -1,0 +1,163 @@
+/* Prova nel browser: l'allacciamento (15/12/2026, giorno 4 della Fase 2: voce T-065), cioè il primo evento che parte
+   dall'app della redazione, passa dagli sportelli montati per Bunny e arriva nell'app pubblica. Fuori dal banco di prova.
+
+   È il giro che il Responsabile infrastruttura e la Redazione fanno davvero la prima volta, passo per passo, con una
+   sola differenza: al posto di Bunny c'è un magazzino finto dentro la prova (prove/comune.js). Tutto il resto è ciò che
+   va su Bunny: le due app come le porta il fattorino nello spazio delle prove (/prove/<ramo>/pubblica/ e
+   /prove/<ramo>/redazione/, sotto lo stesso indirizzo, senza la cartella dist), che quindi usano gli indirizzi veri
+   della configurazione; i tre sportelli montati (sportelli/montati/), che rispondono a quegli indirizzi e leggono e
+   scrivono nel magazzino con le richieste che farebbero all'archiviazione di Bunny; la zona degli eventi, che consegna
+   all'app pubblica i file che lo sportello ha scritto.
+
+   1. Nell'app della redazione si creano le chiavi. Lo sportello non conosce ancora il dispositivo: «Pubblicazione» lo dice,
+      e dice dove si rimedia. Se invece lo sportello non riesce a entrare nello spazio riservato (la password consegnata
+      allo script è sbagliata), «Pubblicazione» dice che lo sportello ha avuto un guasto, con il codice della risposta.
+   2. Chiavi → «Prepara chiavi.json» → «Aggiungi questo dispositivo» → «Scarica»: il file scaricato si chiama chiavi.json.
+   3. Il file va nello spazio riservato del magazzino, fuori da ogni cartella, come lo mette a mano il Responsabile
+      infrastruttura. Da quel momento «Pubblicazione» mostra l'elenco vuoto, senza errori.
+   4. Un evento inventato scritto nella scheda si pubblica: la fonte nuova riceve il codice FS dallo sportello
+      dell'archivio, l'evento il codice F dallo sportello degli eventi; nel magazzino ci sono l'indice e un quadrante
+      nello spazio degli eventi, e l'elenco riservato, la copia datata e la busta del registro nello spazio riservato.
+   5. L'app pubblica, aperta dallo stesso indirizzo, mostra l'evento, letto dalla zona degli eventi e non da cose finte.
+   6. Ogni richiesta arrivata a uno sportello ha fatto meno richieste al magazzino del tetto di Bunny (50, 10 insieme),
+      e le risposte degli sportelli sono arrivate all'app: nessuna è stata fermata dal browser.
+   Nessuna richiesta esce dal computer della prova; chiavi, frase ed evento sono inventati. */
+'use strict';
+const { esito, eseguiDaSola, config, magazzinoFinto, sportelloMontato } = require('../comune.js');
+const { playwright, server, apri, giorno, pausa, eventiCaricati, giudizioProva } = require('./comune.js');
+
+const FRASE = 'una frase inventata per la prova';
+const RAMO = '/prove/ramo-inventato/';
+const TETTO = 50, INSIEME = 10;   // i limiti di Bunny per uno script: richieste verso l'esterno per ogni richiesta ricevuta, e quante insieme
+const RICERCA = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [7.6869, 45.0703] },
+  properties: { country: 'Italia', city: 'Torino', postcode: '10100', street: 'Via Inventata', housenumber: '5', type: 'house' } }] };
+const TUTTI = Object.fromEntries(['musica', 'arte', 'sport', 'sociale', 'cibo', 'teatro', 'cinema', 'conferenze', 'laboratori', 'manifestazioni', 'mercati', 'benessere', 'volontariato'].map(k => [k, { on: true }]));
+const F = '#foglio-slot ';
+
+async function prova() {
+  const e = esito('Allacciamento: il primo evento dalla redazione agli sportelli montati e all\'app pubblica (browser)');
+  const pw = playwright();
+  if (!pw) { e.saltata = true; e.note.push('Playwright non installato: npm ci in prove/ (su GitHub Actions gira sempre)'); return e; }
+  const err = x => e.errori.push(x);
+  const ind = config().indirizzi || {}, nome = u => new URL(u).host;
+
+  const s = await server('redazione', { base: RAMO + 'redazione/', insieme: true }), origine = new URL(s.url).origin;
+  /* gli sportelli rispondono soltanto all'indirizzo da cui si aprono le app: qui, quello del server della prova */
+  const magazzino = magazzinoFinto({ ORIGINE_REDAZIONE: origine, ORIGINE_APP: origine });
+  const sportelli = { [nome(ind.sportello_pubblicazione)]: ['eventi', await sportelloMontato('pubblicazione', magazzino)], [nome(ind.archivio)]: ['archivio', await sportelloMontato('archivio', magazzino)],
+    [nome(ind.sportello_segnalazioni)]: ['segnalazioni', await sportelloMontato('segnalazioni', magazzino)] };
+  const riservato = '/' + magazzino.amb.SPAZIO_RISERVATO + '/', eventi = '/' + magazzino.amb.SPAZIO_EVENTI + '/';
+  const { browser, ctx } = await apri(pw, { dl_guida: '1', dl_strati: TUTTI });
+  const viaggi = [], finte = [], fermate = [];
+  try {
+    /* gli sportelli montati, ai loro indirizzi veri */
+    await ctx.route(u => u.host in sportelli, async rotta => {
+      const rq = rotta.request(), [quale, sp] = sportelli[new URL(rq.url()).host], h = await rq.allHeaders(), metodo = rq.method();
+      const x = await sp.chiedi(new Request(rq.url(), Object.assign({ method: metodo, headers: { origin: h.origin || origine } }, metodo === 'POST' ? { body: rq.postData() || '' } : {})));
+      const corpo = await x.risposta.text();
+      viaggi.push({ quale, metodo, stato: x.risposta.status, richieste: x.richieste, insieme: x.insieme });
+      await rotta.fulfill({ status: x.risposta.status, headers: Object.fromEntries(x.risposta.headers.entries()), body: corpo });
+    });
+    /* la zona degli eventi: consegna i file dello spazio degli eventi, con l'intestazione che la zona di Bunny aggiunge ai file .json */
+    await ctx.route(u => u.host === nome(ind.eventi), rotta => {
+      const k = eventi.slice(0, -1) + new URL(rotta.request().url()).pathname, testa = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+      return magazzino.file.has(k) ? rotta.fulfill({ status: 200, headers: testa, body: magazzino.file.get(k) }) : rotta.fulfill({ status: 404, headers: testa, body: '' });
+    });
+    /* la zona della mappa: il file della mappa non c'è ancora (T-073) */
+    await ctx.route(u => u.host === nome(ind.mappa), rotta => rotta.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await ctx.route(u => u.hostname === 'photon.komoot.io', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(RICERCA) }));
+    ctx.on('request', r => { const u = new URL(r.url()); if (/^127\.0\.0\.1(:\d+)?$/.test(u.host) && /\/prova\/archivio\/|\/mappa\/prova\/|\/prova\/sportello\//.test(u.pathname)) finte.push(u.pathname); });
+    ctx.on('requestfailed', r => { const u = new URL(r.url()); if (u.host in sportelli || u.host === nome(ind.eventi)) fermate.push(u.host + ' ' + r.method() + ': ' + ((r.failure() || {}).errorText || '')); });
+
+    const p = await ctx.newPage(), pp = await ctx.newPage();
+    for (const [x, n] of [[p, 'redazione'], [pp, 'pubblica']]) x.on('pageerror', y => err('errore nella pagina (' + n + '): ' + y.message));
+    const tocca = async (sel, dove) => { const l = p.locator(sel).first(); if (!(await l.count())) { err(`${dove}: non trovo ${sel}`); return false; }
+      try { await l.click({ timeout: 15000 }); } catch (x) { err(`${dove}: non riesco a toccare ${sel}`); return false; } await pausa(350); return true; };
+    const testo = () => p.locator(F).innerText().catch(() => '');
+    const aspetta = async (re, dove) => { try { await p.waitForFunction(r => new RegExp(r, 'i').test((document.querySelector('#foglio-slot') || {}).innerText || ''), re.source, { timeout: 20000 }); return true; } catch (x) { err(dove + ': atteso «' + re.source + '», trovato «' + (await testo()).replace(/\s+/g, ' ').slice(0, 300) + '»'); return false; } };
+    const strumenti = async () => { await p.goto(s.url + 'index.html'); await p.waitForSelector('[data-az="elenco"]'); await pausa(300); return tocca('#badgeRed', 'strumenti'); };
+
+    /* 1 */
+    if (!(await strumenti()) || !(await tocca(F + '[data-az="chiavi"]', 'chiavi'))) return e;
+    if (await p.evaluate(() => window.AGR.dove().banco) !== '') err('la prova deve girare fuori dal banco di prova');
+    await pausa(400); await p.fill('#ch-nome', 'Telefono di prova'); await p.fill('#ch-frase', FRASE); await p.fill('#ch-ripeti', FRASE);
+    await tocca(F + '[data-az="chiavi-crea"]', 'chiavi, crea');
+    try { await p.waitForSelector(F + '[data-az="chiavi-copia"]', { timeout: 20000 }); } catch (x) { err('le chiavi non si creano'); return e; }
+    if (!(await strumenti()) || !(await tocca(F + '[data-az="pubblica"]', 'pubblicazione'))) return e;
+    /* se questa risposta non arriva, lo sportello non parla con l'app (per esempio risponde a un altro indirizzo e il
+       browser la ferma): il resto della prova non avrebbe senso */
+    if (!(await aspetta(/Lo sportello non conosce questo dispositivo: va aggiunto al file «chiavi\.json» dello spazio riservato \(Strumenti della redazione → Chiavi → «Prepara chiavi\.json»\)/, 'prima del file, pubblicazione'))) return e;
+    /* la password dello spazio riservato sbagliata: l'archiviazione respinge lo sportello, e l'app lo dice con il codice della risposta */
+    magazzino.rifiuta.add(magazzino.amb.SPAZIO_RISERVATO);
+    await tocca(F + '[data-az="pb-aggiorna"]', 'aggiorna l\'elenco');
+    await aspetta(/Lo sportello ha avuto un guasto e non ha finito il lavoro \(risposta 500\)/, 'spazio riservato che respinge lo sportello');
+    magazzino.rifiuta.clear();
+    if (/Sportello di prova/i.test(await testo())) err('fuori dal banco non deve esserci lo sportello di prova');
+
+    /* 2 */
+    if (!(await strumenti()) || !(await tocca(F + '[data-az="chiavi"]', 'chiavi')) || !(await tocca(F + '[data-az="chiavi-elenco"]', 'prepara chiavi.json'))) return e;
+    await aspetta(/L.elenco è vuoto/, 'file per gli sportelli, all\'inizio');
+    if (!(await p.locator(F + '[data-az="el-scarica"]').isDisabled().catch(() => false))) err('con l\'elenco vuoto «Scarica» deve restare spento');
+    await tocca(F + '[data-az="el-questo"]', 'aggiungi questo dispositivo');
+    await aspetta(/Aggiunto questo dispositivo[\s\S]*|Ammessi · 1/, 'file per gli sportelli, dispositivo aggiunto');
+    await aspetta(/Ammessi · 1[\s\S]*Telefono di prova · questo dispositivo/, 'file per gli sportelli, elenco');
+    const [scaricato] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), tocca(F + '[data-az="el-scarica"]', 'scarica chiavi.json')]);
+    if (!scaricato) { err('«Scarica chiavi.json» non fa scaricare nulla'); return e; }
+    if (scaricato.suggestedFilename() !== 'chiavi.json') err('il file scaricato si deve chiamare chiavi.json, non «' + scaricato.suggestedFilename() + '»');
+    const file = require('fs').readFileSync(await scaricato.path(), 'utf8');
+    let elenco = null; try { elenco = JSON.parse(file); } catch (x) { err('il file scaricato non è JSON'); return e; }
+    if (!elenco.ammesse || elenco.ammesse.length !== 1 || elenco.ammesse[0].dispositivo !== 'Telefono di prova' || !elenco.ammesse[0].cifratura || elenco.revocate.length !== 0) err('il file scaricato non ha il dispositivo con il suo lucchetto: ' + file.replace(/\s+/g, ' ').slice(0, 200));
+
+    /* 3: il Responsabile infrastruttura lo mette nello spazio riservato, fuori da ogni cartella */
+    magazzino.file.set(riservato + 'chiavi.json', file);
+    if (!(await strumenti()) || !(await tocca(F + '[data-az="pubblica"]', 'pubblicazione'))) return e;
+    if (!(await aspetta(/Pubblicati · 0[\s\S]*Non è ancora stato pubblicato nulla/, 'dopo il file, pubblicazione'))) return e;
+    if (await p.locator(F + '.err').count()) err('dopo il file «Pubblicazione» non deve mostrare errori: «' + (await p.locator(F + '.err').first().innerText().catch(() => '')) + '»');
+
+    /* 4 */
+    if (await tocca(F + '[data-az="pb-nuovo"]', 'nuovo evento')) {
+      await p.fill('#a-titolo', 'Primo evento inventato'); await p.selectOption('#a-strato', 'musica'); await pausa(300);
+      await p.fill('#a-inizio', giorno(3) + 'T18:00'); await p.fill('#a-fine', giorno(3) + 'T20:00'); await p.fill('#a-luogo', 'Sala inventata'); await p.fill('#a-desc', 'Una descrizione inventata, lunga quanto serve per la prova.');
+      await p.fill('#a-indirizzo', 'Via Inventata 5, Torino'); await pausa(1300); await tocca('#a-sugg [data-si="0"]', 'modulo, suggerimento');
+      /* la fonte nuova chiede il suo codice FS allo sportello dell'archivio */
+      try { await giudizioProva(p); } catch (x) { err('scheda di pubblicazione: la fonte nuova non entra nel registro (lo sportello dell\'archivio dà il codice FS): «' + (await testo()).replace(/\s+/g, ' ').slice(0, 300) + '»'); return e; }
+      await pausa(300);
+      if (await p.locator(F + '[data-az="a-pubblica"]').isDisabled().catch(() => true)) err('scheda compilata: «Pubblica» è rimasto spento: «' + (await p.locator(F + '#g-spia').innerText().catch(() => '')) + '»');
+      await tocca(F + '[data-az="a-pubblica"]', 'pubblica');
+      await aspetta(/Pubblicato alle \d\d[:.]\d\d \(ora dello sportello\)\. Riga F-00001 nel registro delle fonti[\s\S]*Pubblicati · 1/, 'pubblicazione');
+    }
+    const nomi = [...magazzino.file.keys()].sort();
+    const pubblici = nomi.filter(k => k.startsWith(eventi)), riservati = nomi.filter(k => k.startsWith(riservato));
+    if (pubblici.length !== 2 || pubblici[0] !== eventi + 'indice.json' || !/\/quadranti\/q[0-9-]+-[0-9a-f]{16}\.json$/.test(pubblici[1])) err('nello spazio degli eventi dovevano esserci l\'indice e un quadrante: ' + pubblici.join(', '));
+    for (const [che, re] of [['l\'elenco riservato', /\/stato\.json$/], ['la copia datata dello storico', /\/storico\/copie\/[^/]+\.json$/], ['l\'elenco dello storico', /\/storico\/elenco\.json$/], ['la busta del registro delle fonti', /\/registro\/righe\/[^/]+\.json$/],
+      ['il contatore dei codici F', /\/registro\/codici\.json$/], ['il contatore dei codici FS e NP', /\/archivio\/codici\.json$/]]) if (!riservati.some(k => re.test(k))) err('nello spazio riservato manca ' + che + ': ' + riservati.join(', '));
+    if (nomi.some(k => !k.startsWith(eventi) && !k.startsWith(riservato))) err('gli sportelli hanno scritto fuori dai due spazi: ' + nomi.filter(k => !k.startsWith(eventi) && !k.startsWith(riservato)).join(', '));
+    if (/Primo evento inventato/.test(riservati.filter(k => /registro\/righe/.test(k)).map(k => magazzino.file.get(k)).join(''))) err('la busta del registro delle fonti nello spazio riservato non deve leggersi in chiaro');
+    if (!/Primo evento inventato/.test(magazzino.file.get(pubblici[1]) || '')) err('il quadrante pubblico non contiene l\'evento pubblicato');
+
+    /* 5 */
+    await pp.goto(origine + RAMO + 'pubblica/index.html'); await pp.waitForSelector('[data-az="elenco"]');
+    const arrivato = await eventiCaricati(pp, 1);
+    const stato = await pp.evaluate(() => Object.assign(window.AGR.archivio(), { dove: window.AGR.dove() }));
+    if (!arrivato || stato.pubblici !== 1 || stato.finto) err('l\'app pubblica non mostra l\'evento pubblicato, letto dalla zona degli eventi: ' + JSON.stringify(stato));
+    if (stato.dove.banco !== '' || stato.dove.eventi !== ind.eventi + '/') err('l\'app pubblica doveva leggere gli eventi da ' + ind.eventi + '/: ' + JSON.stringify(stato.dove));
+    await pp.click('[data-az="elenco"]'); await pausa(600);
+    const titoli = await pp.evaluate(() => [...document.querySelectorAll('#foglio-slot [data-ev]')].map(x => x.textContent).join(' | '));
+    if (!/Primo evento inventato/.test(titoli)) err('l\'elenco dell\'app pubblica non ha l\'evento pubblicato: «' + titoli.slice(0, 200) + '»');
+
+    /* 6 */
+    if (finte.length) err('fuori dal banco le app hanno chiesto le cose finte del repository: ' + [...new Set(finte)].slice(0, 4).join(', '));
+    if (fermate.length) err('il browser ha fermato richieste verso gli sportelli o la zona degli eventi: ' + [...new Set(fermate)].slice(0, 4).join(' · '));
+    const troppi = viaggi.filter(v => v.richieste > TETTO || v.insieme > INSIEME);
+    if (troppi.length) err('richieste che superano il tetto di Bunny (' + TETTO + ' al magazzino per richiesta, ' + INSIEME + ' insieme): ' + JSON.stringify(troppi.slice(0, 4)));
+    for (const quale of ['eventi', 'archivio']) if (!viaggi.some(v => v.quale === quale && v.metodo === 'POST' && v.stato === 200)) err('lo sportello «' + quale + '» non ha mai risposto 200 a un pacchetto: ' + JSON.stringify(viaggi.filter(v => v.quale === quale).slice(0, 4)));
+    const massimo = quale => Math.max(0, ...viaggi.filter(v => v.quale === quale).map(v => v.richieste));
+    e.note.push('richieste arrivate agli sportelli: ' + viaggi.length + ' (eventi ' + viaggi.filter(v => v.quale === 'eventi').length + ', archivio ' + viaggi.filter(v => v.quale === 'archivio').length + ', segnalazioni ' + viaggi.filter(v => v.quale === 'segnalazioni').length + ')');
+    e.note.push('richieste al magazzino per una richiesta, al più: eventi ' + massimo('eventi') + ', archivio ' + massimo('archivio') + ', segnalazioni ' + massimo('segnalazioni') + ' (tetto di Bunny: ' + TETTO + ')');
+    e.note.push('file nel magazzino dopo il primo evento: ' + pubblici.length + ' nello spazio degli eventi, ' + riservati.length + ' nello spazio riservato');
+  } finally { await browser.close(); await s.chiudi(); }
+  return e;
+}
+
+module.exports = { prova };
+eseguiDaSola(module, prova);

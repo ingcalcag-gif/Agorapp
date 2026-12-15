@@ -47,7 +47,7 @@ async function chiediSg(contenuto){
   const s = await CHIAVI.stato(); if(!s.ci_sono) throw Object.assign(new Error('chiavi'), {motivo:'chiavi'});
   const p = await MODULI.pacchetto.forma(contenuto, {firma:CHIAVI.firma, dispositivo:{nome:s.dispositivo, impronta:s.firma.impronta}});
   const r = await chiediSegnalazioni(JSON.stringify(p));
-  if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw Object.assign(new Error('sportello'), {motivo:(r.corpo && r.corpo.motivo) || 'guasto'});
+  if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw Object.assign(new Error('sportello'), {motivo:(r.corpo && r.corpo.motivo) || 'guasto', corpo:r.corpo||null, stato:r.stato||0});
   return r.corpo;
 }
 const sgDisponibile = () => !!(segnVero() || sportelloSegnProva());
@@ -62,9 +62,9 @@ async function caricaSg(){
     }
     SG.lista = lista;
   }catch(e){
-    SG.errore = e.motivo==='chiavi' ? tr('Servono le chiavi di questo dispositivo: crea le chiavi o riprendile dalla copia di riserva (Strumenti della redazione → Chiavi).')
+    SG.errore = rifiutoSportello(e) || (e.motivo==='chiavi' ? tr('Servono le chiavi di questo dispositivo: crea le chiavi o riprendile dalla copia di riserva (Strumenti della redazione → Chiavi).')
       : e.motivo==='sconosciuto' ? tr('Lo sportello non conosce ancora questo dispositivo: consegna le chiavi (Pubblicazione → «Consegna le chiavi allo sportello di prova»).')
-      : e.motivo==='rete' ? tr('Lo sportello non risponde: controlla la connessione e riprova.') : tr('Lo sportello non ha consegnato le segnalazioni ({m}).',{m:e.motivo||'guasto'});
+      : e.motivo==='rete' ? tr('Lo sportello non risponde: controlla la connessione e riprova.') : tr('Lo sportello non ha consegnato le segnalazioni ({m}).',{m:e.motivo||'guasto'}));
   }
   SG.lavoro = false; if(['rd-segn', 'rd-segn-una'].includes(st.foglio)) disegnaFoglio();
 }

@@ -93,4 +93,53 @@ function involucroInFrancoforte(montato) {
   return montato.replace(/^import .*$/gm, '').replace(CHIEDE_LUOGO, "({ server: { id: 1215, zoneCode: 'DE' }, placement: { location: { country: 'DE', latitude: 50.1, longitude: 8.7 } } })");
 }
 
-module.exports = { involucroInFrancoforte, CHIEDE_LUOGO, RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta };
+/* Un magazzino finto al posto dell'archiviazione di Bunny, e gli sportelli montati (sportelli/montati/, cioè i file che
+   si incollano su Bunny) fatti partire dentro la prova e allacciati a quel magazzino (15/12/2026, T-065).
+   Serve a provare il giro intero come avviene davvero: l'app chiama lo sportello montato, lo sportello legge e scrive
+   nel magazzino con le richieste che farebbe a Bunny (stessi indirizzi, stessa intestazione con la password dello
+   spazio, stesse risposte: 201 a chi scrive, 404 a chi legge un file che non c'è, l'elenco di una cartella senza le
+   sottocartelle). Il magazzino conta le richieste: Bunny ne ammette al più 50 per ogni richiesta ricevuta da uno
+   script, 10 insieme.
+
+   magazzinoFinto(amb) → {file, amb, archiviazione, conto, azzera, rifiuta}: file è la Map «/<spazio>/<percorso>» →
+   testo; rifiuta è un insieme di nomi di spazi che rispondono 401 a ogni richiesta, come fa Bunny quando la password
+   dello spazio consegnata allo script è sbagliata.
+   sportelloMontato(quale, magazzino) → {gestore, chiedi}: chiedi(Request) dà la risposta dello sportello e quante
+   richieste al magazzino ha fatto per servirla ({risposta, richieste, insieme}). Tutto è inventato: nomi degli spazi
+   e password sono parole qualunque, e nessuna richiesta esce dalla prova. */
+const AMBIENTE_FINTO = { SPAZIO_EVENTI: 'eventi-inventati', CHIAVE_SPAZIO_EVENTI: 'inventata-uno', SPAZIO_RISERVATO: 'riservata-inventata', CHIAVE_SPAZIO_RISERVATO: 'inventata-due',
+  ORIGINE_REDAZIONE: 'https://redazione.example', ORIGINE_APP: 'https://app.example' };
+function magazzinoFinto(amb = {}) {
+  const AMB = Object.assign({}, AMBIENTE_FINTO, amb), file = new Map(), rifiuta = new Set();
+  const conto = { richieste: 0, insieme: 0, massimoInsieme: 0 };
+  const azzera = () => { conto.richieste = 0; conto.massimoInsieme = 0; };
+  const password = k => k.startsWith('/' + AMB.SPAZIO_EVENTI + '/') ? AMB.CHIAVE_SPAZIO_EVENTI : k.startsWith('/' + AMB.SPAZIO_RISERVATO + '/') ? AMB.CHIAVE_SPAZIO_RISERVATO : null;
+  async function archiviazione(u, o = {}) {
+    conto.richieste++; conto.insieme++; conto.massimoInsieme = Math.max(conto.massimoInsieme, conto.insieme);
+    try {
+      await new Promise(r => setTimeout(r, 0));   // come una richiesta vera, la risposta non arriva nello stesso istante
+      const url = new URL(u), k = decodeURIComponent(url.pathname), m = (o.method || 'GET').toUpperCase();
+      if (url.protocol !== 'https:' || url.hostname !== (AMB.SERVER_SPAZIO || 'storage.bunnycdn.com') || !password(k) || (o.headers || {}).AccessKey !== password(k) || rifiuta.has(k.split('/')[1])) return new Response('{"HttpCode":401,"Message":"Unauthorized"}', { status: 401 });
+      if (m === 'PUT') { file.set(k, String(o.body)); return new Response('{"HttpCode":201,"Message":"File uploaded."}', { status: 201 }); }
+      if (m === 'DELETE') return file.delete(k) ? new Response('{"HttpCode":200,"Message":"File deleted successfully."}', { status: 200 }) : new Response('{"HttpCode":404,"Message":"Object Not Found"}', { status: 404 });
+      if (k.endsWith('/')) return new Response(JSON.stringify([...file.keys()].filter(x => x.startsWith(k) && !x.slice(k.length).includes('/')).map(x => ({ ObjectName: x.slice(k.length), IsDirectory: false }))), { status: 200 });
+      return file.has(k) ? new Response(file.get(k), { status: 200 }) : new Response('{"HttpCode":404,"Message":"Object Not Found"}', { status: 404 });
+    } finally { conto.insieme--; }
+  }
+  return { file, amb: AMB, archiviazione, conto, azzera, rifiuta };
+}
+async function sportelloMontato(quale, magazzino) {
+  const vm = require('vm');
+  const { montaSportello } = await import('../strumenti/monta-sportello.mjs');
+  let gestore = null;
+  const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: magazzino.amb }, fetch: magazzino.archiviazione, Response, Request, Headers, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
+  mondo.self = mondo;
+  vm.runInNewContext(involucroInFrancoforte(montaSportello(quale)), mondo);
+  if (typeof gestore !== 'function') throw new Error('lo sportello montato «' + quale + '» non consegna a Bunny la funzione che riceve le richieste');
+  /* una richiesta alla volta: così le richieste al magazzino contate sono quelle di questa richiesta */
+  let coda = Promise.resolve();
+  const chiedi = richiesta => { const r = coda.then(async () => { magazzino.azzera(); const risposta = await gestore(richiesta); return { risposta, richieste: magazzino.conto.richieste, insieme: magazzino.conto.massimoInsieme }; }); coda = r.catch(() => {}); return r; };
+  return { gestore, chiedi };
+}
+
+module.exports = { involucroInFrancoforte, CHIEDE_LUOGO, RADICE, DIST, USCITE, elencaFile, leggiUscita, config, riga, esito, eseguiDaSola, stampa, confronta, AMBIENTE_FINTO, magazzinoFinto, sportelloMontato };

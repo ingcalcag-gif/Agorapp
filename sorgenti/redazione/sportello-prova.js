@@ -19,7 +19,7 @@ const SPORTELLO = (() => {
   /* il deposito dello sportello di prova (app2.js): lo stesso dello sportello delle segnalazioni di prova (T-051) */
   const deposito = depositoProva();
   const sportello = () => logica || (logica = MODULI.sportello.crea({deposito, regioni:MODULI.regioni, vocabolario:FORMATO.vocabolario(LAYERS, TEMI_VOC)}));
-  function errore(motivo, corpo){ const e = new Error('sportello: '+motivo); e.motivo = motivo; e.corpo = corpo||null; return e; }
+  function errore(motivo, corpo, stato){ const e = new Error('sportello: '+motivo); e.motivo = motivo; e.corpo = corpo||null; e.stato = stato||0; return e; }
 
   async function consegna(testo){
     if(vero){
@@ -41,7 +41,7 @@ const SPORTELLO = (() => {
   async function chiedi(contenuto){ return risposta(await consegna(JSON.stringify(await firmato(contenuto)))); }
   async function chiediFile(contenuto, file){ return risposta(await consegna(JSON.stringify({pacchetto:await firmato(contenuto), file}))); }
   function risposta(r){
-    if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw errore((r.corpo && r.corpo.motivo) || 'guasto', r.corpo);
+    if(r.stato!==200 || !r.corpo || r.corpo.esito!=='fatto') throw errore((r.corpo && r.corpo.motivo) || 'guasto', r.corpo, r.stato);
     return r.corpo;
   }
 
@@ -71,3 +71,19 @@ const SPORTELLO = (() => {
   };
   return {chiedi, chiediFile, diProva, vero:() => vero, prova};
 })();
+/* I rifiuti che parlano dello sportello e non del pacchetto (15/12/2026, T-065: emersi con l'allacciamento a Bunny).
+   Valgono per tutti e tre gli sportelli; '' se il motivo non è uno di questi, e allora risponde la schermata.
+   - «sconosciuto» con lo sportello vero: il dispositivo non è nel file «chiavi.json» dello spazio riservato (prima la
+     frase diceva soltanto «vanno consegnate le sue chiavi pubbliche», e in Archivio e Segnalazioni rimandava allo
+     sportello di prova, che fuori dal banco non c'è);
+   - «luogo» e «configurazione»: lo sportello non lavora, e dice perché (sportelli/montati/LEGGIMI.md);
+   - «guasto»: lo sportello non ha finito, di solito perché l'archiviazione lo ha respinto; il numero è il codice della
+     risposta, che serve a chi deve capire che cosa è successo. Prima la frase era «Non è riuscito: riprova». */
+function rifiutoSportello(e){
+  const m = e && e.motivo, c = (e && e.corpo) || {};
+  if(m==='sconosciuto' && !SPORTELLO.diProva()) return tr('Lo sportello non conosce questo dispositivo: va aggiunto al file «chiavi.json» dello spazio riservato (Strumenti della redazione → Chiavi → «Prepara chiavi.json»).');
+  if(m==='luogo') return tr('Lo sportello non lavora perché sta girando fuori dall’Unione europea, o non sa dove gira. Non ha toccato l’archivio.');
+  if(m==='configurazione') return tr('Lo sportello non lavora: gli manca una variabile o un segreto ({l}).',{l:(Array.isArray(c.manca) ? c.manca : []).map(x => String(x).slice(0, 40)).join(', ')});
+  if(m==='guasto') return tr('Lo sportello ha avuto un guasto e non ha finito il lavoro (risposta {n}): di solito non riesce a leggere o a scrivere nell’archiviazione. Non riprovare subito: guarda che cosa risulta fatto e, se si ripete, avvisa il Responsabile infrastruttura.',{n:(e && e.stato) || '—'});
+  return '';
+}

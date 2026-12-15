@@ -64,6 +64,12 @@ Anche questa risposta dice il nodo: così, appena incollato il file e prima di c
 
 Dice soltanto i nomi, mai i valori. `SERVER_SPAZIO` compare tra ciò che manca quando non è uno dei due server dell'Unione europea (`storage.bunnycdn.com`, `se.storage.bunnycdn.com`): la password di uno spazio non parte verso nessun altro nome.
 
+## Il file delle chiavi ammesse
+
+Uno sportello appena allacciato non accetta nessuno: a ogni pacchetto firmato risponde «sconosciuto». Accetta i dispositivi scritti in `chiavi.json`, un file che sta nello spazio riservato, fuori da ogni cartella, e che i tre sportelli leggono. Lo prepara l'app della redazione (Strumenti della redazione → Chiavi → «Prepara chiavi.json») e lo carica il Responsabile infrastruttura dal pannello di Bunny, nello spazio riservato, con quel nome esatto. Contiene soltanto parti pubbliche. Descrizione: `docs/chiavi-redazione.md`, «Il file per gli sportelli».
+
+La risposta «sconosciuto» è anche una buona notizia: vuol dire che lo sportello è entrato nello spazio riservato con la sua password e non ha trovato il dispositivo. Con la password sbagliata la risposta sarebbe «guasto».
+
 ## Verificato e da verificare
 
 Verificato sulla documentazione di Bunny letta il 13/12/2026: lo script riceve le richieste con `BunnySDK.net.http.serve`, legge variabili e segreti con `process.env`, sa dove gira con `bunny.net:functions`. Limiti di uno script: 10 MB di codice, 500 ms per partire, 30 secondi di calcolo e 128 MB di memoria per richiesta, al più 50 richieste verso l'esterno per ogni richiesta ricevuta e 10 insieme, 128 variabili di 2 KB al più. La documentazione non dà un limite per la dimensione di una richiesta.
