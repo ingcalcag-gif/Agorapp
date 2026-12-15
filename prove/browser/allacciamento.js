@@ -68,7 +68,11 @@ async function prova() {
     await ctx.route(u => u.host === nome(ind.mappa), rotta => rotta.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
     await ctx.route(u => u.hostname === 'photon.komoot.io', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(RICERCA) }));
     ctx.on('request', r => { const u = new URL(r.url()); if (/^127\.0\.0\.1(:\d+)?$/.test(u.host) && /\/prova\/archivio\/|\/mappa\/prova\/|\/prova\/sportello\//.test(u.pathname)) finte.push(u.pathname); });
-    ctx.on('requestfailed', r => { const u = new URL(r.url()); if (u.host in sportelli || u.host === nome(ind.eventi)) fermate.push(u.host + ' ' + r.method() + ': ' + ((r.failure() || {}).errorText || '')); });
+    /* Le richieste fermate dal browser. Una richiesta ancora in viaggio quando la prova ricarica la pagina viene annullata
+       (net::ERR_ABORTED): non è un rifiuto, e su GitHub Actions, più lento, capita (15/12/2026). Un rifiuto vero, per
+       esempio una risposta dello sportello destinata a un altro indirizzo, ha un altro nome (net::ERR_FAILED). */
+    ctx.on('requestfailed', r => { const u = new URL(r.url()), perche = (r.failure() || {}).errorText || '';
+      if ((u.host in sportelli || u.host === nome(ind.eventi)) && !/ERR_ABORTED/.test(perche)) fermate.push(u.host + ' ' + r.method() + ': ' + perche); });
 
     const p = await ctx.newPage(), pp = await ctx.newPage();
     for (const [x, n] of [[p, 'redazione'], [pp, 'pubblica']]) x.on('pageerror', y => err('errore nella pagina (' + n + '): ' + y.message));
