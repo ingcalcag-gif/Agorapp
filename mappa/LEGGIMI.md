@@ -49,9 +49,45 @@ Dalla cartella `strumenti/`: `npm ci`, poi `node genera-stili.mjs`; per i glifi 
 
 ## Il fattorino della mappa
 
-`.github/workflows/mappa.yml` (T-019) costruisce il file d'Italia dalla mappa del mondo di Protomaps, con il nome versionato `mappa-AAAA-MM`, lo controlla con `strumenti/controlla-mappa.mjs` (attribuzione e licenza di OpenStreetMap, nessuna fonte nuova oltre a Natural Earth, schema 4, zoom fino a 15, area coperta, avviso «© OpenStreetMap» nell'app: § 6.6, regola 5), scrive `mappa.json` e, se richiesto, la cartella di tasselli con `strumenti/cartella-tasselli.mjs`. Gira il 2 gennaio e il 2 luglio e a comando (`area`: `italia` o `torino`), ma il calendario e il comando valgono solo quando il file sta su main; fino ad allora gira con `torino` a ogni invio che cambia il lavoro, gli strumenti o le aree.
+`.github/workflows/mappa.yml` (T-019, T-073) costruisce il file della mappa dalla mappa del mondo di Protomaps, con un nome che porta il giorno di quella mappa del mondo: `mappa-AAAAMMGG` per l'Italia, `prova-<area>-AAAAMMGG` per le prove. Lo controlla con `strumenti/controlla-mappa.mjs` (attribuzione e licenza di OpenStreetMap, nessuna fonte nuova oltre a Natural Earth, schema 4, zoom fino a 15, area coperta, avviso «© OpenStreetMap» nell'app: § 6.6, regola 5), scrive `mappa.json` e, per la sola prova di Torino, la cartella di tasselli con `strumenti/cartella-tasselli.mjs`. Che cosa fare a ogni giro lo decide `strumenti/ordine.mjs`:
 
-Il caricamento su Bunny è scritto e spento: parte solo con la variabile del repository `MAPPA_CARICA_SU_BUNNY` = `si`, il segreto `BUNNY_CHIAVE_MAPPA` e le variabili `BUNNY_SPAZIO_MAPPA` e `BUNNY_SERVER_SPAZIO` (T-065). Carica prima il file e la cartella, per ultimo l'indice; le versioni vecchie restano. Finché è spento, con `italia` misura soltanto, senza scaricare i 2,7 GB; con `torino` lascia il file di prova per sette giorni tra i file del lavoro.
+| Come parte | Che cosa costruisce | Carica su Bunny |
+| --- | --- | --- |
+| Calendario, il 2 gennaio e il 2 luglio | L'Italia | Sì, a fattorino acceso |
+| A comando (`area`: `italia` o `torino`) | L'area chiesta | Soltanto l'Italia, a fattorino acceso |
+| Invio che cambia il lavoro, gli strumenti, le aree o il foglio d'ordine | La prova di Torino, lasciata per sette giorni tra i file del lavoro | No |
+| Invio che cambia il foglio d'ordine, sul ramo che il foglio nomina | L'area chiesta dal foglio | Sì, a fattorino acceso |
+
+Calendario e comando valgono soltanto quando il file del lavoro sta sul ramo principale (`main`), cioè dal lancio: fino ad allora c'è il foglio d'ordine. A fattorino spento, con `italia` il lavoro misura soltanto, senza scaricare i 2,7 GB.
+
+### Il foglio d'ordine
+
+`ordine.json` serve a far costruire e caricare una mappa da un ramo di lavoro, senza toccare `main`:
+
+```json
+{ "ramo": "ade-18-mappa", "area": "italia", "cartella": false, "numero": 2, "nota": "perché" }
+```
+
+Un invio esegue l'ordine soltanto se ha cambiato il foglio, se il ramo dell'invio è quello scritto in `ramo` e se quel ramo non è `main`. Per questo l'unione del ramo in un altro non ripete l'ordine, e un ramo che eredita il foglio non carica nulla. `numero` 0 vuol dire «nessun ordine»; per ripetere un ordine uguale si aumenta il numero. La cartella di tasselli per l'Italia non è prevista: sarebbero oltre 500.000 file. Dal lancio conviene che la password dello spazio della mappa stia in un ambiente di GitHub limitato a `main`, come quelle delle due app: da quel momento il foglio d'ordine non può più caricare nulla, e restano calendario e comando.
+
+### Il caricamento e la prova delle richieste a pezzi
+
+Il caricamento parte solo con la variabile del repository `MAPPA_CARICA_SU_BUNNY` = `si`, il segreto `BUNNY_CHIAVE_MAPPA` (la password dello spazio della mappa, e di nessun altro) e le variabili `BUNNY_SPAZIO_MAPPA` e `BUNNY_SERVER_SPAZIO`. Lo fa `strumenti/carica-mappa.mjs`, nell'ordine:
+
+1. il contrassegno `spazio.json` (`{"spazio":"mappa"}`): in uno spazio vuoto lo scrive; in uno spazio con dei file e senza contrassegno, o con un altro, si ferma senza toccare nulla;
+2. una mappa di prova non prende il posto della mappa d'Italia;
+3. il file unico, a flusso e con l'impronta SHA-256 che Bunny controlla. Un file con lo stesso nome non si sovrascrive mai: uguale, non si ricarica; diverso, ci si ferma (la zona tiene i file in memoria a pezzi, e due file diversi con lo stesso nome darebbero pezzi mescolati);
+4. la cartella di tasselli, se c'è;
+5. la prova delle richieste a pezzi: dall'indirizzo pubblico della zona (`indirizzi.mappa` della configurazione), come farà il telefono, chiede tre pezzi del file (inizio, metà, fine) e vuole 206, i byte giusti e l'intestazione `Access-Control-Allow-Origin`. Se non riesce, l'indice non si tocca e i telefoni restano sulla mappa di prima;
+6. per ultimo `mappa.json`, riletto subito dall'indirizzo pubblico: se la zona dà ancora quello vecchio, il lavoro fallisce e lo dice.
+
+Le versioni vecchie restano nello spazio. L'esito, con i tempi dei tre pezzi, sta nel riepilogo del lavoro.
+
+### Che cosa deve avere la zona della mappa su Bunny
+
+- «Optimize for large object delivery» acceso (pagina Caching): senza, un file non ancora in memoria non si legge a pezzi.
+- Una Edge rule «Override Cache Time» con valore 0 e condizione Request URL `*/mappa.json`: il file unico ha la versione nel nome e può restare in memoria a lungo, l'indice deve arrivare sempre fresco, altrimenti i telefoni non vedono la versione nuova. Né il fattorino né gli sportelli possono svuotare la memoria della zona.
+- Le intestazioni CORS per le estensioni `pmtiles`, `json` e `pbf`, perché l'app sta su un altro nome del dominio; «Block Direct URL File Access» spento, perché l'app manda le richieste senza provenienza (`Referrer-Policy: no-referrer`).
 
 ## Altre cartelle
 

@@ -1,0 +1,7 @@
+{
+  "ramo": "ade-18-mappa",
+  "area": "torino",
+  "cartella": false,
+  "numero": 0,
+  "nota": "Foglio d'ordine della mappa (mappa/LEGGIMI.md, «Il foglio d'ordine»). Un invio che cambia questo file sul ramo scritto qui fa costruire e caricare su Bunny l'area chiesta. Numero 0: nessun ordine dato."
+}
