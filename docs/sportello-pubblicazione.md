@@ -79,6 +79,8 @@ Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta ricevuta d
 - `allinea` riparte dall'elenco riservato e dall'ora di quella pubblicazione: i file che devono esserci sono gli stessi. Ripeterla non fa danni.
 - Uno alla volta: finché il segno è fresco (ultimo passo da meno di venti secondi) `scrivi` e `ripristina` sono rifiutati con `occupato`, senza scrivere nulla, e l'app aspetta e riprova. Un segno più vecchio è un allineamento interrotto: la pubblicazione nuova entra e lo porta a termine con il suo elenco.
 
+La zona di consegna degli eventi non deve tenere i file in memoria (decisione del 16/12/2026). Lo sportello non può svuotare la memoria della rete di consegna (servirebbe la chiave dell'account di Bunny), e una copia vecchia di `indice.json` farebbe vedere ai telefoni una pubblicazione superata: il 16/12/2026 l'app pubblica di prova mostrava ancora l'evento appena sospeso e non quello nuovo. Per questo la zona `particityeventi` ha una regola che porta a zero il tempo di conservazione di tutti i file (Edge rule, Override Cache Time 0, Request URL `*`). Così anche un evento ritirato o sospeso, o il file di un evento nascosto corretto, non restano leggibili nella rete di consegna. Da rivedere con T-075 (scadenze delle zone).
+
 Prova: `prove/viaggi.js` (120 quadranti nuovi, 120 correzioni, sessanta eventi finiti, eventi nascosti, interruzioni, intoppi passeggeri, registro, copia di sicurezza e ricostruzione a pagine) e `prove/browser/allacciamento.js` (ciò che vede la Redazione).
 
 ## Il registro delle fonti (T-041, T-043)

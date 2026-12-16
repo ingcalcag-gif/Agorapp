@@ -141,7 +141,7 @@ function fAr(){
     <p class="meta">${tr('Qui stanno i registri, i file collegati e gli allegati, già cifrati con la password di apertura del programma dei fogli di calcolo (§ 18.3). L’app non li apre mai: controlla soltanto che siano cifrati, e rifiuta quelli in chiaro.')}</p>
     <div class="tasti"><button class="tasto pri" data-az="ar-scegli" ${AR.lavoro ? 'disabled' : ''}>${tr('Deposita un file')}</button></div>
     ${scelto}
-    ${!E ? '' : (E.file.length ? gruppi : `<p class="meta">${tr('L’archivio è ancora vuoto.')}</p>`)}
+    ${!E ? '' : (E.file.length ? gruppi : `<p class="meta">${tr('Nessun file depositato finora.')}</p>`)}
     ${E ? `<p class="etich">${tr('Registro delle fonti scritto dall’app')}</p><div class="menu-lista"><div class="menu-r" style="cursor:default"><div><span class="t">${E.buste.numero===1 ? tr('1 busta cifrata') : tr('{n} buste cifrate',{n:nf(E.buste.numero)})}</span>
         <span class="meta">${tr('Le scrive l’app a ogni pubblicazione, con la chiave del registro; non si depositano da qui.')}${E.buste.ultima ? ' '+esc(tr('L’ultima: {q}.',{q:quandoPb(E.buste.ultima.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z-.*$/, 'T$1:$2:$3.$4Z'))})) : ''}</span></div>
         ${E.buste.numero ? `<button class="link" data-az="ar-buste">${tr('Scarica')}</button>` : ''}</div></div>` : ''}

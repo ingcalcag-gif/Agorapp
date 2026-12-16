@@ -87,7 +87,7 @@ async function prova() {
 
     /* 2 */
     await strumenti(); if (!(await tocca(F + '[data-az="archivio"]', 'archivio'))) return e;
-    await aspetta(/L’archivio è ancora vuoto[\s\S]*Registro delle fonti scritto dall’app[\s\S]*1 busta cifrata[\s\S]*12 registri non ancora depositati/, 'archivio vuoto, con la busta del registro');
+    await aspetta(/Nessun file depositato finora[\s\S]*Registro delle fonti scritto dall’app[\s\S]*1 busta cifrata[\s\S]*12 registri non ancora depositati/, 'archivio vuoto, con la busta del registro');
     const REG19 = NOME + '_Reg19_Decisioni.xlsx';
     for (const [f, nome, re, dove] of [['registro-chiaro.xlsx', REG19, /Questo file non è cifrato/, 'registro in chiaro'], ['registro-vecchio-pw.xls', REG19, /accetta soltanto file Excel[\s\S]*Excel 97-2003/, '.xls con il nome di un registro'],
       ['registro-excel.xlsx', 'Registro delle decisioni.xlsx', /Il nome non è tra quelli dei registri/, 'nome fuori regola'], ['allegato-rc4.pdf', 'C-0007_risposta.pdf', /cifratura che si aggira \(RC4\)/, 'PDF con RC4']]) {
