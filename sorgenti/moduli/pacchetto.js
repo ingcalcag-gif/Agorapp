@@ -39,7 +39,10 @@
      (T-065) lo sportello di pubblicazione ha anche «allinea»: finisce di portare nei file pubblici una pubblicazione che
      non ci è stata tutta in una richiesta (Bunny ammette 50 richieste all'archiviazione per volta). Ogni sportello
      rifiuta le operazioni degli altri. */
-  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea'];
+  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea',
+    /* del portiere dell'app della redazione (16/12/2026, sportelli/portiere.js): l'elenco dei dispositivi, un invito
+       e il suo ritiro, il via libera a una richiesta, il rinnovo, l'esclusione */
+    'dispositivi', 'invita', 'ritira', 'ammetti', 'rinnova', 'escludi'];
   const IMPRONTA = /^[0-9a-f]{4}( [0-9a-f]{4}){3}$/, NUMERO = /^[0-9a-f]{32}$/, B64 = /^[A-Za-z0-9_-]+$/;
   const QUANDO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 

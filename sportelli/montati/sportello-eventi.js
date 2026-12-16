@@ -1,7 +1,7 @@
 /* Particity · sportello di pubblicazione degli eventi · script di Bunny «sportello-eventi» (https://sportello-eventi.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
    (sportelli/bunny-pubblicazione.js, sorgenti/moduli/eventi.js, sorgenti/moduli/nascosti.js, sorgenti/moduli/quadranti.js, sorgenti/moduli/pacchetto.js, sportelli/viaggi.js, sportelli/pubblicazione.js, sportelli/deposito-bunny.js).
-   Si incolla così com'è nello script di Bunny. Versione 1b4cf97337f6: è l'impronta di questo file, e lo sportello la
+   Si incolla così com'è nello script di Bunny. Versione 85cc787b160e: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello di pubblicazione su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-038).
@@ -604,7 +604,10 @@ import process from "node:process";
      (T-065) lo sportello di pubblicazione ha anche «allinea»: finisce di portare nei file pubblici una pubblicazione che
      non ci è stata tutta in una richiesta (Bunny ammette 50 richieste all'archiviazione per volta). Ogni sportello
      rifiuta le operazioni degli altri. */
-  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea'];
+  const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea',
+    /* del portiere dell'app della redazione (16/12/2026, sportelli/portiere.js): l'elenco dei dispositivi, un invito
+       e il suo ritiro, il via libera a una richiesta, il rinnovo, l'esclusione */
+    'dispositivi', 'invita', 'ritira', 'ammetti', 'rinnova', 'escludi'];
   const IMPRONTA = /^[0-9a-f]{4}( [0-9a-f]{4}){3}$/, NUMERO = /^[0-9a-f]{32}$/, B64 = /^[A-Za-z0-9_-]+$/;
   const QUANDO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
@@ -1337,7 +1340,7 @@ import process from "node:process";
    3. Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta ricevuta da uno script. Il deposito conta
       quelle che fa davvero, ritentativi compresi (fatte()), così la logica dello sportello sa quante ne ha spese.
 
-   crea({fetch, server, spazi, pronto, attesa}) → {leggi, scrivi, togli, elenca, fatte}
+   crea({fetch, server, spazi, pronto, attesa}) → {leggi, prendi, scrivi, togli, elenca, fatte}
      fetch: la funzione che fa le richieste; server(): il nome del server dell'archiviazione;
      spazi: per ogni prefisso dei percorsi («pubblico/», «riservato/») {etichetta, nome(), chiave()}: come lo sportello
        chiama lo spazio nei messaggi, e il nome e la password dello spazio (letti al momento, dalle variabili e dai
@@ -1397,6 +1400,9 @@ import process from "node:process";
     }
     return {
       async leggi(p) { const r = await chiedi(p, 'letto', {}, [404]); return r.status === 404 ? null : r.text(); },
+      /* un file così com'è, anche non di testo: la risposta dell'archiviazione, o null se il file non c'è (16/12/2026:
+         il portiere dell'app della redazione consegna i file dell'app, sportelli/portiere.js) */
+      async prendi(p) { const r = await chiedi(p, 'letto', {}, [404]); return r.status === 404 ? null : r; },
       async scrivi(p, t) { await chiedi(p, 'scritto', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: t }); },
       async togli(p) { await chiedi(p, 'tolto', { method: 'DELETE' }, [404]); },
       /* i file di una cartella, senza le sottocartelle: su Bunny l'elenco di una cartella non le comprende */
@@ -1417,7 +1423,7 @@ const REGIONI = [{"nome":"Abruzzo","punto":[13.8346,42.2341],"poligoni":[[[[13.9
 const VOCABOLARIO = {"strati":{"musica":["jazz","rock","classica","elettronica","hiphop","folk"],"arte":["mostre","installazioni","street-art","letteratura"],"sport":["calcio","running","ciclismo","altri-sport"],"sociale":["assemblee","inclusione","giovani","anziani"],"cibo":["street-food","degustazioni","corsi-cucina"],"teatro":["prosa","danza-classica","danza-contemp","cabaret"],"cinema":["cinema-aperto","documentari","cortometraggi"],"conferenze":["tecnologia","ambiente","politica","scienze"],"laboratori":["artigianato","digitale","creativi"],"manifestazioni":["cortei","presidi","flash-mob"],"mercati":["antiquariato","biologico","artigianato-m"],"benessere":["yoga","meditazione","pilates"],"volontariato":["ambiente-v","sociale-v","animali"]},"temi":["Diritto all'abitare","Spazi autogestiti","Riuso e rigenerazione","Beni comuni","Aree verdi","Orti urbani","Mobilità dolce","Ciclabili","Sostenibilità","Clima","Inclusione","Accoglienza e migrazione","Accessibilità","Parità di genere","Diritti","Antirazzismo","Cultura libera","Educazione popolare","Memoria e territorio","Autoproduzione","Mutualismo","Salute di comunità","Infanzia e famiglie","Convivialità"]};
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "1b4cf97337f6";
+const VERSIONE_SPORTELLO = "85cc787b160e";
 const amb = k => process.env[k] || '';
 /* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
    dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:

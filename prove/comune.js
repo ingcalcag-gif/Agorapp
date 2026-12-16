@@ -108,7 +108,9 @@ function involucroInFrancoforte(montato) {
    richieste al magazzino ha fatto per servirla ({risposta, richieste, insieme}). Tutto è inventato: nomi degli spazi
    e password sono parole qualunque, e nessuna richiesta esce dalla prova. */
 const AMBIENTE_FINTO = { SPAZIO_EVENTI: 'eventi-inventati', CHIAVE_SPAZIO_EVENTI: 'inventata-uno', SPAZIO_RISERVATO: 'riservata-inventata', CHIAVE_SPAZIO_RISERVATO: 'inventata-due',
-  ORIGINE_REDAZIONE: 'https://redazione.example', ORIGINE_APP: 'https://app.example' };
+  ORIGINE_REDAZIONE: 'https://redazione.example', ORIGINE_APP: 'https://app.example',
+  /* lo spazio dei file dell'app della redazione, che legge soltanto il portiere (16/12/2026, sportelli/portiere.js) */
+  SPAZIO_APP: 'app-inventata', CHIAVE_SPAZIO_APP: 'inventata-tre' };
 /* I centri di n quadranti diversi della griglia degli eventi, tutti dentro una regione ([lat, lng]): servono alle prove
    che devono far cambiare molti file pubblici insieme. Un punto in mare o all'estero farebbe cercare allo sportello la
    costa più vicina a ogni pubblicazione, e la prova durerebbe di più senza provare nulla di più. */
@@ -136,7 +138,8 @@ function magazzinoFinto(amb = {}, opzioni = {}) {
   const TETTO = opzioni.tetto === undefined ? 50 : opzioni.tetto;
   const conto = { richieste: 0, insieme: 0, massimoInsieme: 0, picco: 0, oltre: 0 };
   const azzera = () => { conto.richieste = 0; conto.massimoInsieme = 0; };
-  const password = k => k.startsWith('/' + AMB.SPAZIO_EVENTI + '/') ? AMB.CHIAVE_SPAZIO_EVENTI : k.startsWith('/' + AMB.SPAZIO_RISERVATO + '/') ? AMB.CHIAVE_SPAZIO_RISERVATO : null;
+  const password = k => k.startsWith('/' + AMB.SPAZIO_EVENTI + '/') ? AMB.CHIAVE_SPAZIO_EVENTI : k.startsWith('/' + AMB.SPAZIO_RISERVATO + '/') ? AMB.CHIAVE_SPAZIO_RISERVATO
+    : k.startsWith('/' + AMB.SPAZIO_APP + '/') ? AMB.CHIAVE_SPAZIO_APP : null;
   const M = { file, amb: AMB, conto, azzera, rifiuta, prima: null, tetto: TETTO };
   async function archiviazione(u, o = {}) {
     conto.richieste++; conto.insieme++; conto.massimoInsieme = Math.max(conto.massimoInsieme, conto.insieme);
