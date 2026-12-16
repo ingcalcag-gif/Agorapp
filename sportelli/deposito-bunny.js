@@ -17,7 +17,7 @@
    3. Bunny ammette al più 50 richieste verso l'esterno per ogni richiesta ricevuta da uno script. Il deposito conta
       quelle che fa davvero, ritentativi compresi (fatte()), così la logica dello sportello sa quante ne ha spese.
 
-   crea({fetch, server, spazi, pronto, attesa}) → {leggi, scrivi, togli, elenca, fatte}
+   crea({fetch, server, spazi, pronto, attesa}) → {leggi, prendi, scrivi, togli, elenca, fatte}
      fetch: la funzione che fa le richieste; server(): il nome del server dell'archiviazione;
      spazi: per ogni prefisso dei percorsi («pubblico/», «riservato/») {etichetta, nome(), chiave()}: come lo sportello
        chiama lo spazio nei messaggi, e il nome e la password dello spazio (letti al momento, dalle variabili e dai
@@ -77,6 +77,9 @@
     }
     return {
       async leggi(p) { const r = await chiedi(p, 'letto', {}, [404]); return r.status === 404 ? null : r.text(); },
+      /* un file così com'è, anche non di testo: la risposta dell'archiviazione, o null se il file non c'è (16/12/2026:
+         il portiere dell'app della redazione consegna i file dell'app, sportelli/portiere.js) */
+      async prendi(p) { const r = await chiedi(p, 'letto', {}, [404]); return r.status === 404 ? null : r; },
       async scrivi(p, t) { await chiedi(p, 'scritto', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: t }); },
       async togli(p) { await chiedi(p, 'tolto', { method: 'DELETE' }, [404]); },
       /* i file di una cartella, senza le sottocartelle: su Bunny l'elenco di una cartella non le comprende */
