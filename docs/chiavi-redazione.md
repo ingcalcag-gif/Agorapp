@@ -59,6 +59,10 @@ Le regole sono quelle dello sportello (`docs/sportello-pubblicazione.md`, «Le c
 
 Chi fa che cosa, con più dispositivi: ogni dispositivo scarica le proprie parti pubbliche e le consegna al Responsabile infrastruttura (non contengono nulla di segreto); il Responsabile infrastruttura prepara il file dal suo dispositivo e lo carica.
 
+## Da fare dopo il lancio: chiavi per ruoli (deciso da Lorenzo il 16/12/2026)
+
+Oggi ogni dispositivo che si aggiunge dalla copia di riserva riceve tutte le chiavi comuni: cifratura (apre le segnalazioni, che contengono email e nomi di chi scrive), registro delle fonti, marcatore, cassaforte. Una redazione che inserisce soltanto eventi riceverebbe quindi anche la chiave delle segnalazioni. Va fatto, dopo il lancio: ruoli diversi, ciascuno con le sole chiavi del suo lavoro (principio dei privilegi minimi, art. 25 e 32 del GDPR). Da decidere insieme: quali ruoli, quali chiavi per ciascuno, che cosa cambia per gli sportelli (oggi ammettono una firma, non un ruolo) e come si consegnano le chiavi a una redazione lontana senza che viaggi un segreto (per esempio un «invito» cifrato per il solo dispositivo nuovo, con l'impronta confrontata a voce). Come far arrivare chiavi e informazioni sensibili si decide al momento del bisogno; fino ad allora la copia di riserva non viaggia in chat né per posta.
+
 ## La revoca
 
 «Revoca questo dispositivo» cancella le chiavi dal dispositivo (anche la copia di riserva che teneva) e lascia soltanto l'avviso di revoca: tipo, nome del dispositivo, impronta della firma, data. L'avviso si scarica e si consegna agli sportelli, che da quel momento rifiutano quella firma. Per un dispositivo perso, l'avviso si prepara da un altro dispositivo che lo conosce («Altri dispositivi della Redazione»).
