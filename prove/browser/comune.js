@@ -77,10 +77,12 @@ function server(uscita = 'pubblica', opzioni = {}) {
 async function apri(pw, memoria = {}, opzioni = {}) {
   /* Con il service worker acceso (serviceWorkers: 'allow') le richieste non si intercettano: una richiesta del service
      worker fermata in attesa della prova può restare appesa quando il service worker viene sostituito, e blocca tutto.
-     Lì gli indirizzi esterni si bloccano alla radice: il browser non risolve nessun nome, tranne il server locale. */
+     Lì gli indirizzi esterni si bloccano alla radice: il browser non risolve nessun nome, tranne il server locale, e
+     non passa da nessun server intermedio (16/12/2026: dove il computer ne ha uno impostato, i nomi li risolverebbe
+     quello, e la prima regola non basterebbe). */
   const acceso = opzioni.serviceWorkers === 'allow';
   // WebGL in software (SwiftShader): dal blocco 3 la mappa si disegna davvero anche nelle prove.
-  const browser = await pw.chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'].concat(acceso ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []) });
+  const browser = await pw.chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'].concat(acceso ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--no-proxy-server'] : []) });
   /* Il service worker (T-029) resta spento, salvo nelle prove che lo provano (serviceWorkers: 'allow'): con il service
      worker acceso le risposte finte di una prova (archivio, ricerca degli indirizzi) potrebbero non arrivare alla pagina. */
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' }, opzioni));

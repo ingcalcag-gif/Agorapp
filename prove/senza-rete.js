@@ -26,7 +26,7 @@ const { intestazioni } = require('../sorgenti/controllo-uscita.js');
 const SORGENTI = path.join(RADICE, 'sorgenti');
 const LOCALE = require(path.join(SORGENTI, 'moduli', 'mappa-locale.js'));
 const AVVISI = require(path.join(SORGENTI, 'moduli', 'avvisi.js'));
-const { SEMPRE_DALLA_RETE, PER_I_PROGRAMMI } = require(path.join(SORGENTI, 'build.js'));
+const { SEMPRE_DALLA_RETE, PER_I_PROGRAMMI, PAGINA_INGRESSO } = require(path.join(SORGENTI, 'build.js'));
 const impronta = d => crypto.createHash('sha256').update(d).digest('hex').slice(0, 10);
 
 /* Una memoria per i file finta, come quella del browser: le voci stanno nell'ordine in cui arrivano. */
@@ -74,7 +74,11 @@ async function prova() {
 
     const sw = leggi('sw.js').toString('utf8');
     const copia = JSON.parse((sw.match(/const COPIA = (\{[^;]*\});/) || [])[1] || '{}'), versione = JSON.parse((sw.match(/const VERSIONE = ("[^"]*");/) || [])[1] || '""');
-    const attesi = tutti.filter(f => !SEMPRE_DALLA_RETE.includes(f) && !PER_I_PROGRAMMI.includes(f)).sort();   // robots.txt e tdmrep.json: l'app non li legge (T-056)
+    /* robots.txt e tdmrep.json: l'app non li legge (T-056); la pagina d'ingresso dell'app della redazione sta accanto
+       all'app e passa sempre dalla rete, cioè dal portiere (16/12/2026) */
+    const attesi = tutti.filter(f => !SEMPRE_DALLA_RETE.includes(f) && !PER_I_PROGRAMMI.includes(f) && !PAGINA_INGRESSO.includes(f)).sort();
+    if (u === 'redazione') { for (const f of PAGINA_INGRESSO) if (!tutti.includes(f)) err(qui + 'manca la pagina d\'ingresso: ' + f); if (!/const CREDENZIALI = "same-origin";/.test(sw)) err(qui + 'sw.js: i file dell\'app della redazione si chiedono con il lasciapassare del dispositivo'); }
+    else { for (const f of PAGINA_INGRESSO) if (tutti.includes(f)) err(qui + 'la pagina d\'ingresso sta soltanto nell\'app della redazione: ' + f); if (!/const CREDENZIALI = "omit";/.test(sw)) err(qui + 'sw.js: l\'app pubblica chiede i suoi file senza credenziali'); }
     const inPiu = Object.keys(copia).filter(f => !attesi.includes(f)), inMeno = attesi.filter(f => !(f in copia));
     if (inPiu.length || inMeno.length) err(qui + 'sw.js: l\'elenco della copia non è quello dei file dell\'uscita (in più: ' + inPiu.slice(0, 3).join(', ') + '; in meno: ' + inMeno.slice(0, 3).join(', ') + ')');
     for (const f of attesi) if (f in copia && copia[f] !== impronta(leggi(f))) err(qui + 'sw.js: impronta sbagliata per ' + f);

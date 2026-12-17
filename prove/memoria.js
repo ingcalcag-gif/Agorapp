@@ -205,12 +205,16 @@ function prova() {
       else { usate.set(v.nome, (usate.get(v.nome) || 0) + 1); usi++; }
     }
     /* la memoria si crea una volta nell'app (app1.js) e una nel service worker (sw.js), che è un programma a parte */
-    for (const m of t.matchAll(/\bmemoria\s*\.\s*crea\s*\(/g)) if (!/^(parti\/app1\.js|sw\.js)$/.test(f)) err(`sorgenti/${f}, riga ${riga(t, m.index)}: la memoria si crea solo in app1.js e in sw.js`);
+    /* dal 16/12/2026 anche nella pagina d'ingresso dell'app della redazione (ingresso/pagina.js), un altro programma a
+       parte: salva soltanto la tessera del dispositivo, con il modulo dell'ingresso */
+    for (const m of t.matchAll(/\bmemoria\s*\.\s*crea\s*\(/g)) if (!/^(parti\/app1\.js|sw\.js|ingresso\/pagina\.js)$/.test(f)) err(`sorgenti/${f}, riga ${riga(t, m.index)}: la memoria si crea solo in app1.js, in sw.js e nella pagina d'ingresso`);
   }
   /* la base di dati la usa soltanto il modulo delle chiavi, con le voci «base» dell'elenco, tra apici */
   for (const [f, t] of Object.entries(testi)) for (const m of t.matchAll(/\bdep\s*\.\s*(?:leggi|scrivi|togli)\s*\(\s*([^,)]*)/g)) {
     const lit = m[1].trim().match(/^'([^'\\]*)'$/), v = lit && M.ELENCO.find(x => x.nome === lit[1]);
-    if (f !== 'moduli/chiavi.js' || !v || v.dove !== 'base') err(`sorgenti/${f}, riga ${riga(t, m.index)}: la base di dati si usa solo nel modulo delle chiavi, con un nome dell'elenco tra apici`);
+    /* dal 16/12/2026 anche il modulo dell'ingresso, per la sola tessera del dispositivo (red_ingresso) */
+    const ammesso = f === 'moduli/chiavi.js' || (f === 'moduli/ingresso.js' && v && v.nome === 'red_ingresso');
+    if (!ammesso || !v || v.dove !== 'base') err(`sorgenti/${f}, riga ${riga(t, m.index)}: la base di dati si usa solo nel modulo delle chiavi e, per la tessera, in quello dell'ingresso, con un nome dell'elenco tra apici`);
     else { usate.set(v.nome, (usate.get(v.nome) || 0) + 1); usi++; }
   }
   /* il segno dell'app della redazione lo scrive e lo guarda il modulo stesso */

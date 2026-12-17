@@ -121,7 +121,7 @@ async function prova() {
 
   /* ---------- 2 ---------- */
   const fuori = dispositivo();
-  for (const f of ['index.html', 'app.js', 'sw.js', 'lib/caratteri-mappa/dm-sans-v17/DM%20Sans%20Regular/0-255.pbf', '']) {
+  for (const f of ['index.html', 'app.js', 'sw.js', 'lib/caratteri-mappa/dm-sans-v17/DM%20Sans%20Regular/0-255.pbf', '', 'icone/altro.png', 'icone/', 'ingresso/altro.js']) {
     const r = await fuori.file(f);
     if (r.stato !== 403 || motivo(r) !== 'ingresso') err('file: senza lasciapassare «' + (f || '/') + '» doveva essere vietato (403, ingresso): ' + r.stato + ' ' + String(r.corpo).slice(0, 80));
   }
@@ -135,8 +135,20 @@ async function prova() {
     if (r.stato !== 200) err('file: «' + f + '» è di tutti e doveva uscire senza lasciapassare: ' + r.stato);
     else if (await testo(r) !== FILE_APP[f.endsWith('/') ? f + 'index.html' : f]) err('file: «' + f + '» non è uscito com\'era');
     if (r.testa['cache-control'] !== 'private, no-store') err('file: «' + f + '» deve dire «private, no-store»: ' + r.testa['cache-control']);
-    for (const [k, v] of Object.entries(INTESTAZIONI)) if (r.testa[k] !== v) err('file: «' + f + '» deve portare l\'intestazione di sicurezza ' + k);
+    for (const [k, v] of Object.entries(INTESTAZIONI)) if (r.testa[k.toLowerCase()] !== v) err('file: «' + f + '» deve portare l\'intestazione di sicurezza ' + k);
     if (r.testa['x-robots-tag'] !== 'noindex, nofollow') err('file: «' + f + '» deve dire ai motori di ricerca di non indicizzare');
+  }
+  /* i file di tutti sono un elenco chiuso, e sono proprio quelli che il montaggio produce: le icone, il nome dell'app,
+     la pagina d'ingresso */
+  const DIST_RED = path.join(RADICE, 'dist', 'redazione'), iconeVere = fs.readdirSync(path.join(DIST_RED, 'icone')).map(f => 'icone/' + f).sort();
+  const iconePortiere = PO.PUBBLICI.filter(f => f.startsWith('icone/')).sort();
+  if (JSON.stringify(iconeVere) !== JSON.stringify(iconePortiere)) err('file di tutti: le icone del portiere (' + iconePortiere.join(', ') + ') non sono quelle del montaggio (' + iconeVere.join(', ') + ')');
+  for (const f of PO.PUBBLICI) if (!fs.existsSync(path.join(DIST_RED, f))) err('file di tutti: «' + f + '» non c\'è nell\'uscita dell\'app della redazione');
+  for (const i of JSON.parse(fs.readFileSync(path.join(DIST_RED, 'manifest.webmanifest'), 'utf8')).icons || []) if (!PO.PUBBLICI.includes(i.src)) err('file di tutti: l\'icona del manifest «' + i.src + '» deve essere di tutti');
+  /* i file che la pagina d'ingresso carica da sé (fogli di stile, icona, codice); il collegamento all'app no: è per chi è entrato */
+  for (const m of fs.readFileSync(path.join(DIST_RED, 'ingresso', 'index.html'), 'utf8').matchAll(/<(?:link\b[^>]*\bhref|script\b[^>]*\bsrc)="([^"?#]+)/g)) {
+    const f = path.posix.normalize('ingresso/' + m[1]);
+    if (!PO.PUBBLICI.includes(f)) err('pagina d\'ingresso: richiama «' + m[1] + '», che senza lasciapassare il portiere non consegna');
   }
   /* i file di tutti stanno un minuto in memoria: la seconda richiesta non tocca l'archiviazione */
   const presePrima = dep.conto.prese; await fuori.file('ingresso/index.html'); await fuori.file('ingresso/ingresso.js');
@@ -329,6 +341,7 @@ async function prova() {
   if (await conCookie(cookieNuova) !== 403) err('tolto: dopo dodici ore il lasciapassare non vale in nessun caso');
   if ((await nuova.prova('entra')).rifiuto !== 'tolto') err('tolto: dopo dodici ore non rientra');
   if ((await D1.manda({ operazione: 'rinnova', dispositivo: tn.id, giorni: 30 })).corpo.motivo !== 'stato') err('tolto: un dispositivo tolto non si rinnova; deve chiedere un nuovo invito');
+  if (!(await D1.manda({ operazione: 'dispositivi' })).corpo.dispositivi.some(x => x.id === tn.id && x.stato === 'tolto' && x.tolto)) err('tolto: il dispositivo resta nell\'elenco come «tolto», con il giorno');
   /* torna con un invito nuovo: stessa tessera */
   inv = await invita(2);
   if ((await nuova.c.richiedi(inv.parola)).esito !== 'attesa') err('tolto: con un invito nuovo lo stesso dispositivo torna in attesa');
@@ -349,6 +362,11 @@ async function prova() {
   r = await D1.manda({ operazione: 'rinnova', dispositivo: tn.id, giorni: 365 });
   if (r.stato !== 200 || Date.parse(r.corpo.dispositivo.scade) !== t + 365 * GIORNO) err('rinnova: il rinnovo sposta la scadenza: ' + JSON.stringify(r.corpo));
   if ((await nuova.prova('entra')).esito !== 'dentro') err('rinnova: dopo il rinnovo il dispositivo rientra');
+  /* il nome si cambia senza toccare la scadenza */
+  const scadePrima = (await D1.manda({ operazione: 'dispositivi' })).corpo.dispositivi.find(x => x.id === tn.id).scade;
+  r = await D1.manda({ operazione: 'nomina', dispositivo: tn.id, etichetta: await D1.k.registro.cifra('Altro nome inventato') });
+  if (r.stato !== 200 || r.corpo.dispositivo.scade !== scadePrima || await D1.k.registro.decifra(r.corpo.dispositivo.etichetta) !== 'Altro nome inventato') err('nomina: il nome si cambia senza toccare la scadenza: ' + JSON.stringify(r.corpo).slice(0, 200));
+  if ((await D1.manda({ operazione: 'nomina', dispositivo: tn.id, etichetta: 'Nome in chiaro' })).corpo.motivo !== 'forma' || (await D1.manda({ operazione: 'nomina', dispositivo: tn.id })).corpo.motivo !== 'forma') err('nomina: un nome in chiaro, o nessun nome, deve essere respinto');
   for (const g of [0, -1, 367, 1.5, '365', null]) if ((await D1.manda({ operazione: 'rinnova', dispositivo: tn.id, giorni: g })).corpo.motivo !== 'forma') err('rinnova: ' + JSON.stringify(g) + ' giorni non è un numero ammesso');
   if ((await nuova.c.esci()).esito !== 'fuori' || nuova.cookie || (await nuova.file('app.js')).stato !== 403) err('esci: il lasciapassare si deve poter restituire');
 
@@ -384,10 +402,20 @@ async function prova() {
     ['un nome in chiaro', { sale: 'a'.repeat(32), impronta: 'a'.repeat(64), giorni: 365, etichetta: 'Nome Cognome' }], ['una busta troppo grande', { sale: 'a'.repeat(32), impronta: 'a'.repeat(64), giorni: 365, etichetta: { tipo: 'x', v: 1, iv: 'a', dati: 'a'.repeat(900) } }],
     ['una busta con campi in più', { sale: 'a'.repeat(32), impronta: 'a'.repeat(64), giorni: 365, etichetta: { tipo: 'x', v: 1, iv: 'a', dati: 'a', nome: 'Nome Cognome' } }]])
     if ((await D1.manda(Object.assign({ operazione: 'invita' }, c))).corpo.motivo !== 'forma') err('invita: ' + nome + ' doveva essere respinto («forma»)');
-  for (const op of ['ammetti', 'rinnova', 'escludi']) {
-    if ((await D1.manda({ operazione: op, dispositivo: 'f'.repeat(24), giorni: 30 })).corpo.motivo !== 'manca') err(op + ': un dispositivo che non c\'è deve dare «manca»');
-    if ((await D1.manda({ operazione: op, dispositivo: '../x', giorni: 30 })).corpo.motivo !== 'forma') err(op + ': un identificativo senza forma deve dare «forma»');
+  for (const op of ['ammetti', 'rinnova', 'nomina', 'escludi']) {
+    if ((await D1.manda({ operazione: op, dispositivo: 'f'.repeat(24), giorni: 30, etichetta: null })).corpo.motivo !== 'manca') err(op + ': un dispositivo che non c\'è deve dare «manca»');
+    if ((await D1.manda({ operazione: op, dispositivo: '../x', giorni: 30, etichetta: null })).corpo.motivo !== 'forma') err(op + ': un identificativo senza forma deve dare «forma»');
   }
+  /* chi può gestire i dispositivi: con l'elenco delle impronte della Direzione, soltanto quelle chiavi */
+  const D4 = await redazione('Redazione senza ruolo');
+  dep.m.set('riservato/chiavi.json', JSON.stringify({ ammesse: [ammessa(D1), ammessa(D2), ammessa(D4)], revocate: [{ impronta: D2.pubbliche.firma.impronta }] }));
+  if ((await D4.manda({ operazione: 'dispositivi' })).stato !== 200) err('ruolo: senza elenco della Direzione ogni chiave ammessa gestisce i dispositivi');
+  const conRuolo = crea({ direzione: () => [D1.pubbliche.firma.impronta] }), d1r = dispositivo(conRuolo), d4r = dispositivo(conRuolo);
+  if ((await d1r.manda(await D1.forma({ operazione: 'dispositivi' }))).stato !== 200) err('ruolo: la chiave della Direzione deve poter gestire i dispositivi');
+  for (const op of PO.FIRMATE) { const q = await d4r.manda(await D4.forma({ operazione: op, dispositivo: tn.id, giorni: 30 })); if (q.stato !== 403 || q.corpo.motivo !== 'ruolo') err('ruolo: una chiave ammessa che non è della Direzione non deve poter fare «' + op + '»: ' + q.stato + ' ' + q.corpo.motivo); }
+  const falsoD4 = await D4.forma({ operazione: 'dispositivi' }); falsoD4.firma = falsoD4.firma.slice(0, -4) + (falsoD4.firma.endsWith('AAAA') ? 'BBBB' : 'AAAA');
+  if ((await d4r.manda(falsoD4)).corpo.motivo !== 'firma') err('ruolo: chi non sa firmare riceve «firma», non «ruolo»: non deve scoprire quali chiavi sono della Direzione');
+  if ((await d4r.manda(await D3.forma({ operazione: 'dispositivi' }))).corpo.motivo !== 'sconosciuto') err('ruolo: un estraneo resta «sconosciuto»');
 
   /* ---------- 7 ---------- */
   const aperti = async () => (await D1.manda({ operazione: 'dispositivi' })).corpo;
@@ -398,8 +426,11 @@ async function prova() {
   if ((await D1.manda({ operazione: 'ritira', invito: a.inviti[0].id })).stato !== 200 || (await aperti()).inviti.length !== PO.MAX_INVITI - 1) err('ritira: un invito si deve poter ritirare');
   if ((await D1.manda({ operazione: 'ritira', invito: a.inviti[0].id })).corpo.motivo !== 'manca') err('ritira: un invito già ritirato «manca»');
   /* dieci parole sbagliate: fermo, e poi nessuna lettura */
+  const elencoPrimaDeiColpi = elencoTesto();
   const martello = dispositivo(); visti = [];
   for (let i = 0; i < PO.SBAGLI; i++) { try { await martello.c.richiedi('parola sbagliata numero ' + i); visti.push('attesa'); } catch (x) { visti.push(x.motivo); } t += 500; }
+  if (elencoTesto() !== elencoPrimaDeiColpi) err('limiti: le parole sbagliate non devono far riscrivere l\'elenco dei dispositivi');
+  if (!/"fermo":\{[^}]*"invito":\d+/.test(dep.m.get('riservato/portiere/porta.json') || '')) err('limiti: il fermo delle richieste nuove deve stare nel file della porta');
   if (visti.slice(0, -1).some(x => x !== 'invito') || visti[visti.length - 1] !== 'fermo') err('limiti: dieci parole sbagliate devono chiudere le richieste nuove: ' + visti.join(' '));
   const buonoInFermo = await invita(30, null);
   let letture = dep.conto.letture;
@@ -419,6 +450,34 @@ async function prova() {
   /* gli inviti scadono */
   t += PO.INVITO_MS + 1000;
   if ((await aperti()).inviti.length) err('limiti: dopo 48 ore gli inviti non devono più essere aperti');
+  /* le voci che non servono più escono da sole: una richiesta senza risposta dopo sette giorni, un dispositivo tolto dopo novanta */
+  const inv7 = await invita(30, null), abbandonata = dispositivo();
+  await abbandonata.c.richiedi(inv7.parola);
+  const idAbb = (await abbandonata.c.tessera()).id, inv90 = await invita(30, null), daTogliere = dispositivo();
+  await daTogliere.c.richiedi(inv90.parola);
+  const idTolto = (await daTogliere.c.tessera()).id;
+  await D1.manda({ operazione: 'ammetti', dispositivo: idTolto }); await D1.manda({ operazione: 'escludi', dispositivo: idTolto });
+  t += (PO.ATTESA_GIORNI + 1) * GIORNO;
+  if ((await abbandonata.prova('entra')).rifiuto !== 'sconosciuto') err('pulizia: una richiesta rimasta senza risposta per più di sette giorni non vale più («sconosciuto»)');
+  await invita(30, null);   // una scrittura qualunque fa la pulizia
+  a = await aperti();
+  if (a.dispositivi.some(x => x.id === idAbb)) err('pulizia: una richiesta rimasta senza risposta per più di sette giorni deve uscire dall\'elenco');
+  if (!a.dispositivi.some(x => x.id === idTolto && x.stato === 'tolto')) err('pulizia: un dispositivo tolto da otto giorni deve essere ancora nell\'elenco');
+  t += PO.TOLTO_GIORNI * GIORNO;
+  await invita(30, null);
+  a = await aperti();
+  if (a.dispositivi.some(x => x.id === idTolto)) err('pulizia: un dispositivo tolto da più di novanta giorni deve uscire dall\'elenco');
+  if (!a.dispositivi.some(x => x.stato === 'ammesso')) err('pulizia: i dispositivi con il via libera non si toccano');
+  /* un dispositivo già tolto si può cancellare subito dall'elenco */
+  const invC = await invita(30, null), daCancellare = dispositivo();
+  await daCancellare.c.richiedi(invC.parola);
+  const idCanc = (await daCancellare.c.tessera()).id;
+  await D1.manda({ operazione: 'ammetti', dispositivo: idCanc });
+  r = await D1.manda({ operazione: 'escludi', dispositivo: idCanc });
+  if (r.corpo.cancellato !== false) err('escludi: la prima volta il dispositivo resta come «tolto»');
+  r = await D1.manda({ operazione: 'escludi', dispositivo: idCanc });
+  if (r.stato !== 200 || r.corpo.cancellato !== true || (await aperti()).dispositivi.some(x => x.id === idCanc)) err('escludi: la seconda volta la riga si cancella');
+  t += PO.INVITO_MS + 1000;   // gli inviti di queste prove scadono
   /* senza inviti aperti il portiere non rilegge l'elenco a ogni colpo */
   const pChiuso = crea(), colpi = dispositivo(pChiuso); letture = dep.conto.letture;
   for (let i = 0; i < 40; i++) { try { await colpi.c.richiedi('colpo ' + i); } catch (x) { if (x.motivo !== 'invito') err('senza inviti: motivo ' + x.motivo); } }
@@ -455,8 +514,8 @@ async function prova() {
   if (finale.includes('Persona inventata') || finale.includes(SEGRETO) || finale.includes(AVVIO)) err('conserva: l\'elenco non deve contenere nomi in chiaro, il segreto o il codice di primo avvio');
   const campi = new Set(registro.dispositivi.flatMap(d => Object.keys(d)));
   for (const k of campi) if (!['id', 'pubblica', 'stato', 'creato', 'ammesso', 'scade', 'giorni', 'etichetta', 'invito', 'da', 'tolto', 'rinnovato', 'avvio'].includes(k)) err('conserva: campo inatteso di un dispositivo: ' + k);
-  if (Object.keys(registro).some(k => !['v', 'inviti', 'dispositivi', 'sbagli', 'fermo'].includes(k))) err('conserva: campo inatteso nell\'elenco: ' + Object.keys(registro).join(', '));
-  for (const k of dep.m.keys()) if (!k.startsWith('app/') && !['riservato/chiavi.json', 'riservato/portiere/dispositivi.json', 'riservato/portiere/visti.json', 'riservato/portiere/tentativi.json'].includes(k)) err('conserva: file inatteso scritto dal portiere: ' + k);
+  if (Object.keys(registro).some(k => !['v', 'inviti', 'dispositivi'].includes(k))) err('conserva: campo inatteso nell\'elenco: ' + Object.keys(registro).join(', '));
+  for (const k of dep.m.keys()) if (!k.startsWith('app/') && !['riservato/chiavi.json', 'riservato/portiere/dispositivi.json', 'riservato/portiere/visti.json', 'riservato/portiere/tentativi.json', 'riservato/portiere/porta.json'].includes(k)) err('conserva: file inatteso scritto dal portiere: ' + k);
   if ([...dep.m.keys()].filter(k => k.startsWith('app/')).length !== Object.keys(FILE_APP).length + 0) err('conserva: il portiere non deve scrivere nello spazio dell\'app');
 
   /* ---------- 10 ---------- */
@@ -521,6 +580,19 @@ async function prova() {
   r = await aBunny('POST', BASE_M + 'ingresso/porta', { corpo: JSON.stringify(packM), cookie: dm.cookie });
   if (r.stato !== 200 || (r.corpo.dispositivi || []).length !== 1 || r.corpo.dispositivi[0].avvio !== true) err(qui + 'la Redazione deve leggere l\'elenco dal file montato: ' + r.testo.slice(0, 200));
   if ((await aBunny('POST', BASE_M + 'ingresso/porta', { corpo: JSON.stringify(await D1.forma({ operazione: 'dispositivi' })), origine: 'https://altro.example' })).corpo.motivo !== 'origine') err(qui + 'da un altro indirizzo la porta non si apre');
+  r = await aBunny('POST', BASE_M + 'ingresso/porta', { corpo: '{"x":"' + 'a'.repeat(PO.MAX_CORPO * 5) + '"}' });
+  if (r.stato !== 413) err(qui + 'una richiesta lunghissima, senza lunghezza dichiarata, deve dare 413: ' + r.stato);
+  r = await aBunny('POST', BASE_M + 'ingresso/porta', { corpo: '{"x":"' + 'a'.repeat(PO.MAX_CORPO + 10) + '"}' });
+  if (r.stato !== 413) err(qui + 'una richiesta di poco più lunga del tetto deve dare 413: ' + r.stato);
+  /* l'elenco delle chiavi della Direzione, scritto come lo si copia dalla schermata «Chiavi» (spazi e maiuscole non contano) */
+  for (const [scritta, attesoStato, nome] of [[' ' + D1.pubbliche.firma.impronta.toUpperCase().replace(/ /g, '') + ' , ', 200, 'con la chiave nell\'elenco'], [D3.pubbliche.firma.impronta, 403, 'con un\'altra chiave nell\'elenco']]) {
+    const mag2 = magazzinoFinto(Object.assign({}, AMB_P, { IMPRONTE_DIREZIONE: scritta }));
+    mag2.file.set('/' + mag2.amb.SPAZIO_RISERVATO + '/chiavi.json', JSON.stringify({ ammesse: [ammessa(D1)], revocate: [] }));
+    const sm2 = await sportelloMontato('portiere', mag2, { orologio: ora, senzaPause: true });
+    const x = await sm2.chiedi(new Request(ORIGINE + BASE_M + 'ingresso/porta', { method: 'POST', headers: { origin: ORIGINE, 'content-type': 'application/json' }, body: JSON.stringify(await D1.forma({ operazione: 'dispositivi' })) }));
+    let j = {}; try { j = JSON.parse(await x.risposta.text()); } catch (z) { j = {}; }
+    if (x.risposta.status !== attesoStato || (attesoStato === 403 && j.motivo !== 'ruolo')) err(qui + 'IMPRONTE_DIREZIONE ' + nome + ': atteso ' + attesoStato + ', avuto ' + x.risposta.status + ' ' + (j.motivo || ''));
+  }
   if (scritture.some(x => x.includes('/' + A.SPAZIO_APP + '/'))) err(qui + 'il portiere non deve scrivere nello spazio dell\'app: ' + scritture.filter(x => x.includes('/' + A.SPAZIO_APP + '/')).join(', '));
   if (mag.conto.oltre) err(qui + 'il portiere ha superato le 50 richieste di Bunny');
   for (const val of [SEGRETO, AVVIO, A.CHIAVE_SPAZIO_APP, A.CHIAVE_SPAZIO_RISERVATO]) for (const [k, txt] of mag.file) if (String(txt).includes(val)) err(qui + 'un segreto è finito in un file dell\'archiviazione: ' + k);
@@ -552,7 +624,7 @@ async function prova() {
   }
   for (const [k, val, nome] of [['SEGRETO_SESSIONI', 'troppo-corto', 'un segreto delle sessioni corto'], ['ORIGINE', 'http://redazione.example', 'un indirizzo senza lucchetto'], ['ORIGINE', 'https://redazione.example/', 'un indirizzo con la barra in fondo'],
     ['RADICE_APP', 'prove/redazione', 'una radice senza barre'], ['CARTELLA_PORTIERE', '../chiavi', 'una cartella che sale'], ['CODICE_PRIMO_AVVIO', 'corto', 'un codice di primo avvio corto'], ['SERVER_SPAZIO', 'ny.storage.bunnycdn.com', 'un server fuori dall\'Unione'],
-    ['SERVER_SPAZIO', 'storage.bunnycdn.com.esempio.invalid', 'un server che non è di Bunny'], ['SPAZIO_APP', A.SPAZIO_RISERVATO, 'lo spazio dell\'app uguale a quello riservato']]) {
+    ['SERVER_SPAZIO', 'storage.bunnycdn.com.esempio.invalid', 'un server che non è di Bunny'], ['IMPRONTE_DIREZIONE', 'abcd, ciao', 'un\'impronta senza la forma attesa'], ['SPAZIO_APP', A.SPAZIO_RISERVATO, 'lo spazio dell\'app uguale a quello riservato']]) {
     const p = await parte(Object.assign({}, AMB_PIENO, { [k]: val }), FRANCOFORTE), q = await p.chiedi('POST', BASE_M + 'ingresso/porta', '{"operazione":"stato"}');
     if (q.stato !== 500 || !q.corpo || q.corpo.motivo !== 'configurazione' || JSON.stringify(q.corpo.manca) !== JSON.stringify([k])) err(qui + 'con ' + nome + ' deve rispondere «configurazione» nominando ' + k + ': ' + q.testo.slice(0, 160));
     if (p.richieste.length) err(qui + 'con ' + nome + ' non deve fare richieste all\'archiviazione');

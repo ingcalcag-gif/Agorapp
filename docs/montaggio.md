@@ -23,6 +23,8 @@ Non si controllano le librerie di terzi in `lib/` (impronte fisse, `prove/compon
 
 Modello in `sorgenti/intestazioni.json`, una voce per app; i segnaposto `{indirizzi.<nome>}` prendono l'origine dalla configurazione (vuoto = tolto), il dominio dell'app è `'self'`. Si attivano sulla zona di Bunny con T-075 (regole della zona o script del bordo).
 
+Dal 16/12/2026 l'app della redazione non passa più da una zona con le sue regole: la consegna il portiere (`docs/accesso-redazione.md`), che mette le intestazioni del modello su ogni risposta. Le prende dallo stesso modello quando si monta il file dello script (`node strumenti/monta-sportello.mjs --scrivi`): chi cambia il modello rimonta anche quello, e `prove/portiere.js` controlla che siano le stesse.
+
 Dall'11/12/2026 la configurazione porta i nomi veri del dominio (T-064, T-074), quindi il modello si riempie con quelli: l'app pubblica può connettersi a sé stessa, a Photon, a `eventi.particity.it`, a `mappa.particity.it` e a `sportello-segnalazioni.particity.it`; l'app della redazione anche a `sportello-eventi.particity.it` e a `sportello-archivio.particity.it`, che l'app pubblica non nomina. `node strumenti/intestazioni.mjs` stampa le intestazioni delle due app con i nomi già al loro posto, da copiare nelle regole delle zone. Poiché il dominio dell'app è `'self'`, lo stesso modello vale per l'app sul suo nome e per le copie di prova dei rami su `prove.particity.it`.
 
 | Intestazione | Valore | Perché |

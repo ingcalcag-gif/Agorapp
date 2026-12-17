@@ -1,7 +1,7 @@
 /* Particity · sportello delle segnalazioni · script di Bunny «sportello-segnalazioni» (https://sportello-segnalazioni.particity.it)
    FILE MONTATO, NON MODIFICARE A MANO: lo scrive strumenti/monta-sportello.mjs dai sorgenti del repository
    (sportelli/bunny-segnalazioni.js, sorgenti/moduli/segnalazione.js, sorgenti/moduli/pacchetto.js, sportelli/viaggi.js, sportelli/segnalazioni.js, sportelli/deposito-bunny.js).
-   Si incolla così com'è nello script di Bunny. Versione 42d7bc8e7aa9: è l'impronta di questo file, e lo sportello la
+   Si incolla così com'è nello script di Bunny. Versione dd10dba4badb: è l'impronta di questo file, e lo sportello la
    ripete a chi apre il suo indirizzo dal browser.
    Qui dentro non ci sono password né chiavi: stanno nelle variabili e nei segreti dello script, sul pannello di Bunny. */
 /* Lo sportello delle segnalazioni su Bunny (Edge Scripting, script «standalone»): scritto e spento (voce T-051).
@@ -265,8 +265,8 @@ import process from "node:process";
      rifiuta le operazioni degli altri. */
   const OPERAZIONI = ['scrivi', 'ripristina', 'stato', 'storico', 'copia', 'registro', 'segnalazioni', 'presa', 'archivia', 'elenca', 'scarica', 'togli', 'codice', 'immagine', 'ricostruisci', 'allinea',
     /* del portiere dell'app della redazione (16/12/2026, sportelli/portiere.js): l'elenco dei dispositivi, un invito
-       e il suo ritiro, il via libera a una richiesta, il rinnovo, l'esclusione */
-    'dispositivi', 'invita', 'ritira', 'ammetti', 'rinnova', 'escludi'];
+       e il suo ritiro, il via libera a una richiesta, il rinnovo, il nome, l'esclusione */
+    'dispositivi', 'invita', 'ritira', 'ammetti', 'rinnova', 'nomina', 'escludi'];
   const IMPRONTA = /^[0-9a-f]{4}( [0-9a-f]{4}){3}$/, NUMERO = /^[0-9a-f]{32}$/, B64 = /^[A-Za-z0-9_-]+$/;
   const QUANDO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
@@ -703,7 +703,7 @@ import process from "node:process";
 
 
 /* La versione del file montato: l'impronta del suo contenuto, scritta da strumenti/monta-sportello.mjs. */
-const VERSIONE_SPORTELLO = "42d7bc8e7aa9";
+const VERSIONE_SPORTELLO = "dd10dba4badb";
 const amb = k => process.env[k] || '';
 /* Dove gira lo script (13/12/2026, T-065). Lo sportello lavora soltanto su un nodo di Bunny che sta in uno Stato
    dell'Unione europea. Il luogo lo dice Bunny stesso allo script, con il modulo «bunny.net:functions» (dall'8/12/2026:

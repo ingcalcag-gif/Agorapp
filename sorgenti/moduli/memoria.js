@@ -86,6 +86,8 @@
       cosa: 'La cassaforte cifrata delle password degli eventi nascosti, cancellate alla fine dell\'evento (T-034)' },
     { nome: 'red_registro', dove: 'base', redazione: true,
       cosa: 'Il registro delle fonti sul dispositivo (fonti, righe degli eventi pubblicati, schede preparate), in una busta cifrata con la chiave del registro (T-041, T-043)' },
+    { nome: 'red_ingresso', dove: 'base', redazione: true,
+      cosa: 'La tessera di questo dispositivo per entrare nell\'app della redazione: una chiave di firma non estraibile, la sua parte pubblica e il giorno in cui è nata. La scrive la pagina d\'ingresso; il portiere la riconosce (16/12/2026, fine di T-065)' },
     /* Solo sul collegamento di prova (voci con «prova»): non sta nella scheda e sul sito vero non nasce mai. La scrive
        lo sportello di prova dell'app della redazione; l'app pubblica di prova, che lì sta allo stesso indirizzo, la
        legge e, dal blocco 13, vi deposita soltanto le segnalazioni chiuse nella busta (sportello delle segnalazioni di

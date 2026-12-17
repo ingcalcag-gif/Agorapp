@@ -8,6 +8,14 @@ Qui stanno i tre sportelli in un file ciascuno, come vanno incollati negli scrip
 | `sportello-segnalazioni.js` | Segnalazioni | `https://sportello-segnalazioni.particity.it` | L'app pubblica (modulo «Segnala») e l'app della redazione |
 | `sportello-archivio.js` | Archivio dei registri | `https://sportello-archivio.particity.it` | Solo l'app della redazione |
 
+Dal 16/12/2026 (giorno 5, fine di T-065) qui sta anche un quarto file, che non è uno sportello:
+
+| File | Che cosa è | Indirizzo | Script di Bunny |
+| --- | --- | --- | --- |
+| `portiere-redazione.js` | Il portiere dell'app della redazione: consegna i file dell'app soltanto ai dispositivi che hanno il via libera | Quello dell'app della redazione: `https://redazione.particity.it` | `portiere-redazione`; lo stesso file va nello script `portiere-prove`, che sta davanti alle copie di prova |
+
+Variabili, segreti, impostazioni della zona e che cosa fare se si guasta: `docs/accesso-redazione.md`. Le regole qui sotto valgono anche per lui. A chi apre nel browser il suo indirizzo `…/ingresso/porta` dice `"sportello":"portiere"`, la versione e il nodo.
+
 ## Regole
 
 - **Non si modificano a mano.** Li scrive `node strumenti/monta-sportello.mjs --scrivi` dai sorgenti (`sportelli/bunny-*.js`, la logica in `sportelli/`, il deposito comune `sportelli/deposito-bunny.js` e i moduli comuni di `sorgenti/moduli/`). Si cambiano i sorgenti e si rimonta; la prova `prove/sportelli-montati.js` fallisce se un file non è quello che i sorgenti producono.

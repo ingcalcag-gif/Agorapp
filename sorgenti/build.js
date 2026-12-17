@@ -212,13 +212,17 @@ const JS_MODULI = ['testo.js', 'memoria.js', 'eventi.js', 'nascosti.js', 'quadra
 // «Chiavi» prepara per lo spazio riservato; usa pacchetto.js, quindi viene dopo.
 // Dal 15/12/2026 anche la cassetta del banco (banco-prova.js): il deposito e l'archivio finto dello sportello di prova, che
 // prima stavano nei pezzi comuni e quindi anche nell'app pubblica (difetto C-11 del controllo del 30/11/2026).
-const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'elenco-chiavi.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js', 'banco-prova.js'];
+// Dal 16/12/2026 (fine di T-065) la tessera del dispositivo per l'ingresso nell'app della redazione (ingresso.js): la
+// usano la pagina d'ingresso, l'app e il portiere.
+const JS_MODULI_RED = ['chiavi.js', 'pacchetto.js', 'ingresso.js', 'elenco-chiavi.js', 'excel.js', 'parole-nascosti.js', 'nomi.js', 'file-cifrati.js', 'copia-eventi.js', 'banco-prova.js'];
 // Solo nell'app della redazione, finché non c'è Bunny (T-065): la logica dello sportello di pubblicazione, che lo sportello
 // di prova fa girare nel browser (T-038), e i confini delle regioni che le servono per i numeri dell'indice.
 // Dal blocco 14 anche la logica dello sportello dell'archivio dei registri (T-053).
 // Dal 15/12/2026 anche la logica dello sportello delle segnalazioni (T-051), che l'app della redazione fa girare sul
 // banco di prova per leggere (porta firmata).
-const SPORTELLI_RED = ['viaggi.js', 'pubblicazione.js', 'archivio.js', 'segnalazioni.js'];
+// Dal 16/12/2026 anche la logica del portiere dell'app della redazione (fine di T-065), che sul banco di prova gira nel
+// browser per provare la schermata «Dispositivi».
+const SPORTELLI_RED = ['viaggi.js', 'pubblicazione.js', 'archivio.js', 'segnalazioni.js', 'portiere.js'];
 // La cassetta del banco (15/12/2026; difetto C-11 del controllo del 30/11/2026; decisione di Lorenzo del 14/12/2026,
 // strada A). Sul banco di prova l'app pubblica deposita le segnalazioni inventate nello sportello di prova (porta aperta)
 // e legge il suo archivio finto. Fino al 15/12 la logica dello sportello delle segnalazioni e il codice dell'archivio
@@ -236,7 +240,7 @@ const JS_APP = ['app1.js', 'app2.js', 'app3.js', 'app4.js', 'app5.js', 'app7.js'
 // (blocco 13, T-052) stanno dopo «Togli questo nome ovunque», a cui passano la richiesta sul proprio nome. L'archivio dei
 // registri e la copia di sicurezza degli eventi (blocco 14, T-053 e T-054) chiudono l'elenco: usano la pubblicazione.
 const JS_RED = ['strumenti.js', 'chiavi-viste.js', 'sportello-prova.js', 'pubblicazione.js', 'registro-fonti.js', 'scheda-pubblicazione.js', 'eventi-nascosti.js', 'importa-excel.js', 'registro-excel.js', 'importa-calendari.js', 'misure_kpi.js', 'misure.js', 'storico.js',
-  'togli-nome.js', 'ricerca-nome.js', 'esporta-assistenza.js', 'segnalazioni.js', 'archivio.js', 'copia-sicurezza.js'];
+  'togli-nome.js', 'ricerca-nome.js', 'esporta-assistenza.js', 'segnalazioni.js', 'archivio.js', 'copia-sicurezza.js', 'dispositivi.js'];
 const JS_FINE = ['app6.js'];
 const CSS = ['style.css', 'style2.css', 'style_temi.css', 'style_sezioni.css'];
 const CSS_RED = ['style_redazione.css', 'style_misure.css'];
@@ -339,6 +343,20 @@ ${modelli}
    loro impronta. avvisi.json ed emergenza.json non stanno nella copia dell'app: il telefono li chiede sempre alla rete. */
 const ICONE = [180, 192, 512];
 const SEMPRE_DALLA_RETE = ['avvisi.json', 'emergenza.json', 'sw.js'];
+/* La pagina d'ingresso dell'app della redazione (16/12/2026, fine di T-065; sorgenti/ingresso/; docs/accesso-redazione.md):
+   la sola pagina che il portiere consegna a chi non ha il lasciapassare. Sta accanto all'app, in ingresso/, ma non ne fa
+   parte: non entra nella copia sul telefono né nel numero di versione, e il service worker la lascia passare dalla rete.
+   Il suo codice è fatto dal modulo della memoria, da quello dell'ingresso e dal codice della pagina. */
+const PAGINA_INGRESSO = ['ingresso/index.html', 'ingresso/ingresso.js', 'ingresso/ingresso.css'];
+function fileIngresso(cfg, leggibile) {
+  const c = path.join(SORGENTI, 'ingresso');
+  const js = '/* Pagina d\'ingresso montata da sorgenti/build.js (moduli memoria.js e ingresso.js, sorgenti/ingresso/pagina.js): non modificare qui. */\n'
+    + compattaJs([leggi(MODULI, 'memoria.js'), leggi(MODULI, 'ingresso.js'), leggi(c, 'pagina.js')].join('\n'), 'ingresso.js', leggibile) + '\n';
+  const css = compattaCss(leggi(c, 'pagina.css'), leggibile) + '\n';
+  const html = leggi(c, 'pagina.html');
+  for (const k of ['@@CSS@@', '@@JS@@']) if (html.split(k).length !== 2) throw new Error('sorgenti/ingresso/pagina.html: il segnaposto ' + k + ' deve esserci una volta sola');
+  return { 'ingresso/index.html': riempi(html, cfg).replace('@@CSS@@', impronta(css)).replace('@@JS@@', impronta(js)), 'ingresso/ingresso.js': js, 'ingresso/ingresso.css': css };
+}
 const impronta = dati => crypto.createHash('sha256').update(dati).digest('hex').slice(0, 10);
 const pigro = f => false;   // file da conservare solo al primo uso: dal blocco 10 nessuno (SheetJS è uscito con T-042)
 
@@ -363,9 +381,10 @@ function fileRiserva(cfg) {
   return { 'robots.txt': robots, '.well-known/tdmrep.json': JSON.stringify(tdm, null, 1) + '\n' };
 }
 
-function completa(file, cfg, quale = 'pubblica') {
+function completa(file, cfg, quale = 'pubblica', opzioni = {}) {
   file = { ...file };
   const red = quale === 'redazione';
+  if (red) Object.assign(file, fileIngresso(cfg, !!(opzioni.leggibile || opz.leggibile)));
   // L'app della redazione ha icona e manifest propri (T-033): un'altra icona sulla schermata Home, un altro nome.
   for (const n of ICONE) file[`icone/icona-${n}.png`] = fs.readFileSync(path.join(SORGENTI, 'icone', `${red ? 'redazione' : 'icona'}-${n}.png`));
   const a = cfg.aspetto || {};
@@ -390,13 +409,15 @@ function completa(file, cfg, quale = 'pubblica') {
   file['emergenza.json'] = emergenza;
 
   if (!file['index.html'].includes('@@VERSIONE@@')) throw new Error('index.html: manca il posto del numero di versione');
-  const elenco = Object.keys(file).filter(f => !SEMPRE_DALLA_RETE.includes(f) && !PER_I_PROGRAMMI.includes(f)).sort();
+  const elenco = Object.keys(file).filter(f => !SEMPRE_DALLA_RETE.includes(f) && !PER_I_PROGRAMMI.includes(f) && !PAGINA_INGRESSO.includes(f)).sort();
   const versione = impronta(elenco.map(f => f + ' ' + impronta(file[f])).join('\n')).slice(0, 7);
   file['index.html'] = file['index.html'].split('@@VERSIONE@@').join(versione);
   const copia = Object.fromEntries(elenco.map(f => [f, impronta(file[f])]));
 
   let sw = leggi(SORGENTI, 'sw.js');
-  for (const k of ['VERSIONE', 'COPIA', 'PIGRI', 'INTESTAZIONI']) if (!sw.includes('/*@@' + k + '@@*/')) throw new Error('sw.js: manca il segnaposto ' + k);
+  for (const k of ['VERSIONE', 'COPIA', 'PIGRI', 'INTESTAZIONI', 'CREDENZIALI']) if (!sw.includes('/*@@' + k + '@@*/')) throw new Error('sw.js: manca il segnaposto ' + k);
+  // i file dell'app della redazione stanno dietro il portiere: il service worker li chiede con il lasciapassare del dispositivo
+  sw = sw.replace("/*@@CREDENZIALI@@*/'omit'", () => JSON.stringify(red ? 'same-origin' : 'omit'));
   sw = sw.replace("/*@@VERSIONE@@*/''", () => JSON.stringify(versione)).replace('/*@@COPIA@@*/{}', () => JSON.stringify(copia)).replace('/*@@PIGRI@@*/[]', () => JSON.stringify(elenco.filter(pigro)));
   // Le intestazioni di sicurezza di questa app, dal modello (T-060): il service worker le mette sui file che consegna dalla
   // copia, perché una pagina che arriva dalla copia non passa dal server che le aggiunge (controllo del 30/11/2026, C-1).
@@ -410,7 +431,7 @@ function completa(file, cfg, quale = 'pubblica') {
 function uscita(cfg, quale = 'pubblica', opzioni = {}) {
   // la pagina delle licenze elenca i componenti che viaggiano con quell'app
   const fuori = VENDOR.filter(c => c.solo && c.solo !== quale).map(c => c.licenza);
-  const file = completa({ ...monta(cfg, quale, opzioni), ...fileLicenze(cfg, fuori), ...testiPubblicati(cfg).file, ...fileVendor(quale) }, cfg, quale);
+  const file = completa({ ...monta(cfg, quale, opzioni), ...fileLicenze(cfg, fuori), ...testiPubblicati(cfg).file, ...fileVendor(quale) }, cfg, quale, opzioni);
   controlloFinale(file, cfg, quale);   // si ferma se trova un indirizzo non ammesso o una chiave (T-060)
   return file;
 }
@@ -466,4 +487,4 @@ function main() {
 if (require.main === module) {
   try { main(); } catch (e) { console.error(e.message); process.exit(1); }
 }
-module.exports = { monta, configurazione, controllaIndirizzi, INDIRIZZI_SOLO_REDAZIONE, riempi, fileVendor, completa, uscita, cassetta, CARTELLA_BANCO, FILE_CASSETTA, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI };
+module.exports = { monta, configurazione, controllaIndirizzi, INDIRIZZI_SOLO_REDAZIONE, riempi, fileVendor, completa, uscita, cassetta, CARTELLA_BANCO, FILE_CASSETTA, taglia, APP, SEMPRE_DALLA_RETE, PER_I_PROGRAMMI, PAGINA_INGRESSO };
