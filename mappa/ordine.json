@@ -1,7 +1,7 @@
 {
   "ramo": "ade-18-mappa",
-  "area": "torino",
+  "area": "italia",
   "cartella": false,
-  "numero": 1,
-  "nota": "Ordine n. 1 (17/12/2026): la prova di Torino nello spazio vero della mappa, senza cartella di tasselli, per provare le richieste a pezzi dalla zona (mappa/LEGGIMI.md, «Il foglio d'ordine»). Numero 0: nessun ordine."
+  "numero": 2,
+  "nota": "Ordine n. 2 (17/12/2026): la mappa d'Italia nello spazio vero della mappa, dopo la prova di Torino riuscita dal telefono (mappa/LEGGIMI.md, «Il foglio d'ordine»). Numero 0: nessun ordine."
 }
