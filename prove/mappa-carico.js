@@ -17,7 +17,8 @@
       sbagliata; rifiuto passeggero ritentato; cartella di tasselli, e il suo tetto; mai la password nei messaggi né
       verso l'indirizzo pubblico; server fuori dall'Unione e argomenti sbagliati rifiutati prima di ogni richiesta.
    4. L'invio vero del file (mandaFile), contro un piccolo server sul computer della prova: il file arriva intero, con
-      la lunghezza dichiarata e non a blocchi; una richiesta senza risposta si interrompe allo scadere del tempo.
+      la lunghezza dichiarata e non a blocchi; una richiesta senza risposta si interrompe allo scadere del tempo; un
+      invio che resta fermo (il server non legge più) si interrompe presto; l'avanzamento dice a che punto è.
    5. Tutto il caricamento con richieste vere (fetch e mandaFile) verso lo stesso piccolo server, che fa da
       archiviazione e da zona: le risposte sono quelle vere di Node, a flusso. Con una zona che manda il file intero
       al posto del pezzo, la lettura si interrompe subito e l'indice non si tocca. */
@@ -163,7 +164,7 @@ async function prova() {
   };
   const messaggi = [];
   const base = 'https://' + SERVER + '/' + SPAZIO + '/', pubblico = 'https://' + NOME_ZONA + '/';
-  const fai = (B, m, extra = {}) => caricaMappa(Object.assign({ file: m.file, indice: m.indice, base, pubblico, chiave: CHIAVE, richiesta: B.richiesta, manda: B.manda, scrivi: t => messaggi.push(t), attesa: 0 }, extra));
+  const fai = (B, m, extra = {}) => caricaMappa(Object.assign({ file: m.file, indice: m.indice, base, pubblico, chiave: CHIAVE, richiesta: B.richiesta, manda: B.manda, scrivi: t => messaggi.push(t), segui: t => messaggi.push(t), attesa: 0 }, extra));
   const fermato = async (che, B, m, atteso, extra) => {
     let t = null; try { await fai(B, m, extra); } catch (x) { t = x.message; }
     if (t === null) err('caricamento: non si ferma con ' + che);
@@ -222,6 +223,7 @@ async function prova() {
   B.guasti.file400 = TENTATIVI_FILE - 1;
   r = await fai(B, italia);
   if (r.versionePrima !== 'prova-torino-20261216') err('caricamento: l\'esito dice quale versione c\'era prima (' + r.versionePrima + ')');
+  if (!messaggi.some(m => m.startsWith(italia.nome + ' caricato:') && m.includes('al tentativo n. ' + TENTATIVI_FILE + ' (prima: risposta 400'))) err('caricamento: il messaggio dice dopo quanti tentativi e perché i primi non sono riusciti');
   if (!r.caricato || r.tentativi !== TENTATIVI_FILE || B.file.get('mappa.json').toString() !== italia.testo) err('caricamento: un rifiuto passeggero del file si ritenta (' + JSON.stringify(r) + ')');
   n = B.diario.length;
   await fermato('una mappa di prova quando c\'è già l\'Italia', B, fabbrica('prova-torino-20261217', 2 * PEZZO, 'cinque'), /non prende il suo posto/);
@@ -276,7 +278,12 @@ async function prova() {
   /* per il punto 5: lo stesso server fa da archiviazione (/vera/<spazio>/…, con la password) e da zona (/zona/…) */
   const veri = new Map(), vera = { intero: false, letti: 0, chiaveAllaZona: false };
   const server = http.createServer((q, s) => {
-    if (q.url === '/muto') return;   /* non risponde mai */
+    if (q.url === '/muto') return;   /* non legge e non risponde mai */
+    if (q.url === '/lento') {   /* legge piano: l'invio dura un poco, e l'avanzamento si vede */
+      q.on('data', () => { q.pause(); setTimeout(() => q.resume(), 2); });
+      q.on('end', () => { s.statusCode = 201; s.end('{"HttpCode":201,"Message":"File uploaded."}'); });
+      return;
+    }
     if (q.url.startsWith('/zona/')) {
       if (q.headers.accesskey) vera.chiaveAllaZona = true;
       const corpo = veri.get(decodeURIComponent(q.url.slice(6)));
@@ -322,6 +329,17 @@ async function prova() {
     const inizio = Date.now(); let scaduto = null;
     try { await mandaFile(`http://127.0.0.1:${porta}/muto`, { file: grande, tempo: 300 }); } catch (x2) { scaduto = x2; }
     if (!scaduto || scaduto.code !== 'TEMPO' || Date.now() - inizio > 5000) err('invio del file: una richiesta senza risposta si interrompe allo scadere del tempo');
+    /* un invio che resta fermo (il server non legge più) si interrompe presto, senza aspettare il tempo massimo: 40 MB,
+       più di quanti ne tengono i depositi della rete del computer */
+    const enorme = path.join(tmp, 'enorme.bin'); fs.writeFileSync(enorme, Buffer.alloc(40 * 1024 * 1024, 7));
+    const t1 = Date.now(); let fermo1 = null;
+    try { await mandaFile(`http://127.0.0.1:${porta}/muto`, { file: enorme, tempo: 30000, fermo: 400, attesaRisposta: 30000 }); } catch (x2) { fermo1 = x2; }
+    if (!fermo1 || fermo1.code !== 'FERMO' || Date.now() - t1 > 15000) err('invio del file: un invio che resta fermo si interrompe presto (' + (fermo1 && fermo1.code) + ', ' + (Date.now() - t1) + ' ms)');
+    /* l'avanzamento: chi aspetta sa a che punto è */
+    const avanzi = [];
+    const x3 = await mandaFile(`http://127.0.0.1:${porta}/lento`, { file: enorme, tempo: 60000, ogni: 1, avanzamento: (n, tot, ms) => avanzi.push([n, tot, ms]) });
+    if (x3.status !== 201) err('invio del file: l\'invio lento non è arrivato (' + x3.status + ')');
+    if (!avanzi.length || avanzi.some(([n, tot], i) => tot !== 40 * 1024 * 1024 || n > tot || (i && n < avanzi[i - 1][0]))) err('invio del file: l\'avanzamento non dice a che punto è (' + avanzi.length + ' avvisi)');
 
     /* 5 */
     const qui = u => u.replace('https://' + SERVER + '/', `http://127.0.0.1:${porta}/vera/`).replace(pubblico, `http://127.0.0.1:${porta}/zona/`);

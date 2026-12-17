@@ -30,6 +30,16 @@ async function prova() {
   try {
     const p = await ctx.newPage();
     const analizza = async schermata => {
+      /* prima del controllo, le animazioni che hanno una fine devono essere finite: un foglio che sale parte dal 30% di
+         opacità (@keyframes sale) e a metà i contrasti risultano bassi (successo su GitHub il 17/12/2026, foglio «cerca») */
+      await p.evaluate(() => new Promise(fine => {
+        const inizio = performance.now();
+        const giro = () => {
+          const vive = document.getAnimations().filter(a => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().endTime));
+          if (!vive.length || performance.now() - inizio > 3000) fine(); else requestAnimationFrame(giro);
+        };
+        giro();
+      }));
       await p.addScriptTag({ content: axe });
       const r = await p.evaluate(async regole => {
         const x = await window.axe.run(document, { runOnly: { type: 'tag', values: regole }, resultTypes: ['violations'] });

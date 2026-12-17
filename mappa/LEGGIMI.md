@@ -76,7 +76,7 @@ Il caricamento parte solo con la variabile del repository `MAPPA_CARICA_SU_BUNNY
 
 1. il contrassegno `spazio.json` (`{"spazio":"mappa"}`): in uno spazio vuoto lo scrive; in uno spazio con dei file e senza contrassegno, o con un altro, si ferma senza toccare nulla;
 2. una mappa di prova non prende il posto della mappa d'Italia;
-3. il file unico, a flusso e con l'impronta SHA-256 che Bunny controlla. Un file con lo stesso nome non si sovrascrive mai: uguale, non si ricarica; diverso, ci si ferma (la zona tiene i file in memoria a pezzi, e due file diversi con lo stesso nome darebbero pezzi mescolati);
+3. il file unico, a flusso e con l'impronta SHA-256 che Bunny controlla. Un file con lo stesso nome non si sovrascrive mai: uguale, non si ricarica; diverso, ci si ferma (la zona tiene i file in memoria a pezzi, e due file diversi con lo stesso nome darebbero pezzi mescolati). Il 17/12/2026 l'Italia (2,7 GB) è salita in circa 18 minuti: un tentativo si interrompe se l'invio resta fermo per cinque minuti, se la risposta non arriva entro dieci minuti dall'ultimo byte o dopo cinquanta minuti in tutto, e si ritenta fino a tre volte; ogni cinque minuti il registro dice a che punto è;
 4. la cartella di tasselli, se c'è;
 5. la prova delle richieste a pezzi: dall'indirizzo pubblico della zona (`indirizzi.mappa` della configurazione), come farà il telefono, chiede tre pezzi del file (inizio, metà, fine) e vuole 206, i byte giusti e l'intestazione `Access-Control-Allow-Origin`. Se non riesce, l'indice non si tocca e i telefoni restano sulla mappa di prima;
 6. per ultimo `mappa.json`, riletto subito dall'indirizzo pubblico: se la zona dà ancora quello vecchio, il lavoro fallisce e lo dice.

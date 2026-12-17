@@ -38,10 +38,17 @@ import { createRequire } from 'module';
 import { SERVER_AMMESSI, FILE_CONTRASSEGNO } from '../../strumenti/consegna-bunny.mjs';
 
 export const CONTRASSEGNO = 'mappa';
-/* Il tempo massimo di una richiesta piccola, risposta compresa, e quello del file unico (millisecondi). */
+/* Il tempo massimo di una richiesta piccola, risposta compresa (millisecondi). */
 export const TEMPO_MASSIMO = 60000;
-export const TEMPO_FILE = 20 * 60000;
-/* Quante volte in tutto si prova a mandare il file unico: tre tentativi da venti minuti stanno nel tempo del lavoro. */
+/* Il file unico. Il 17/12/2026 l'Italia (2,7 GB) è salita da GitHub in circa 18 minuti (2,5 MB/s), al secondo
+   tentativo: il primo era stato interrotto da un tetto di 20 minuti. Ora un tentativo si interrompe se l'invio resta
+   fermo (la rete non accetta altri byte) per FERMO_FILE, se dopo l'ultimo byte la risposta non arriva entro
+   RISPOSTA_FILE (Bunny controlla l'impronta di tutto il file) e in ogni caso dopo TEMPO_FILE. TENTATIVI_FILE tentativi
+   stanno nel tempo del lavoro (180 minuti in mappa.yml). Ogni OGNI il registro dice a che punto è l'invio. */
+export const TEMPO_FILE = 50 * 60000;
+export const FERMO_FILE = 5 * 60000;
+export const RISPOSTA_FILE = 10 * 60000;
+export const OGNI = 5 * 60000;
 export const TENTATIVI_FILE = 3;
 /* La misura di un pezzo della prova: quella delle prime letture del lettore PMTiles. */
 export const PEZZO = 16384;
@@ -59,6 +66,8 @@ class Fermo extends Error {}
 const fermo = t => new Fermo(t);
 const pausa = ms => new Promise(f => setTimeout(f, ms));
 const durata = ms => ms >= 1000 ? (Math.round(ms / 100) / 10 + ' s').replace('.', ',') : ms + ' ms';
+const minuti = ms => { const s = Math.round(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + s % 60 + ' s' : '') : durata(ms); };
+const velocita = (byte, ms) => ms > 0 ? (Math.round(byte / 1e5 / (ms / 1000)) / 10 + ' MB/s').replace('.', ',') : '';
 const peso = n => n >= 1e9 ? (Math.round(n / 1e8) / 10 + ' GB').replace('.', ',') : n >= 1e6 ? (Math.round(n / 1e5) / 10 + ' MB').replace('.', ',') : n + ' byte';
 
 /* L'impronta SHA-256 di un file, letta a flusso, in esadecimale maiuscolo (la forma che vuole Bunny). */
@@ -69,23 +78,37 @@ export function improntaFile(file) {
   });
 }
 
-/* Manda un file con PUT, a flusso e con la sua lunghezza dichiarata: il file non sta mai intero in memoria. Torna
-   { status, corpo } (della risposta si tengono al più 64 KB). Allo scadere del tempo la richiesta si interrompe. */
-export function mandaFile(indirizzo, { headers = {}, file, tempo = TEMPO_FILE }) {
+/* Manda un file con PUT, a flusso e con la sua lunghezza dichiarata: il file non sta mai intero in memoria, e si legge
+   dal disco solo man mano che la rete lo accetta. Torna { status, corpo } (della risposta si tengono al più 64 KB).
+   Si interrompe con un errore che ha il codice FERMO se per «fermo» millisecondi la rete non accetta altri byte,
+   RISPOSTA se dopo l'ultimo byte la risposta non arriva entro «attesaRisposta», TEMPO allo scadere di «tempo». Con
+   «avanzamento», ogni «ogni» millisecondi riceve (byte partiti, byte in tutto, millisecondi dall'inizio). */
+export function mandaFile(indirizzo, { headers = {}, file, tempo = TEMPO_FILE, fermo = FERMO_FILE, attesaRisposta = RISPOSTA_FILE, avanzamento = null, ogni = OGNI }) {
   return new Promise((bene, male) => {
-    const u = new URL(indirizzo), lungo = fs.statSync(file).size;
-    let finito = false;
-    const chiudi = (f, x) => { if (finito) return; finito = true; clearTimeout(sveglia); f(x); };
-    const r = (u.protocol === 'http:' ? http : https).request(u, { method: 'PUT', headers: Object.assign({}, headers, { 'Content-Length': lungo }) }, risposta => {
+    const u = new URL(indirizzo), lungo = fs.statSync(file).size, inizio = Date.now();
+    let finito = false, letti = 0, mosso = inizio, avvisato = inizio, tuttoLetto = 0, r = null, sveglia = null, guardia = null;
+    const chiudi = (f, x) => { if (finito) return; finito = true; clearTimeout(sveglia); clearInterval(guardia); f(x); };
+    const ferma = (codice, testo) => { const e = new Error(testo); e.code = codice; if (r) r.destroy(e); chiudi(male, e); };
+    r = (u.protocol === 'http:' ? http : https).request(u, { method: 'PUT', headers: Object.assign({}, headers, { 'Content-Length': lungo }) }, risposta => {
       const pezzi = []; let n = 0;
       risposta.on('data', d => { if (n < 65536) { pezzi.push(d); n += d.length; } });
       risposta.on('error', e => chiudi(male, e));
       risposta.on('end', () => chiudi(bene, { status: risposta.statusCode, corpo: Buffer.concat(pezzi).toString('utf8') }));
     });
-    /* un timer vero, non AbortSignal.timeout: finché la richiesta è in attesa il programma non finisce in silenzio */
-    const sveglia = setTimeout(() => { const e = new Error('tempo scaduto'); e.code = 'TEMPO'; r.destroy(e); chiudi(male, e); }, tempo);
+    /* timer veri, non AbortSignal.timeout: finché la richiesta è in attesa il programma non finisce in silenzio */
+    sveglia = setTimeout(() => ferma('TEMPO', 'tempo scaduto'), tempo);
+    guardia = setInterval(() => {
+      const ora = Date.now();
+      if (tuttoLetto) { if (ora - tuttoLetto > attesaRisposta) ferma('RISPOSTA', 'nessuna risposta dopo l\'invio'); return; }
+      if (ora - mosso > fermo) { ferma('FERMO', 'invio fermo'); return; }
+      if (avanzamento && ora - avvisato >= ogni) { avvisato = ora; try { avanzamento(letti, lungo, ora - inizio); } catch (e) { /* un avviso che non riesce non ferma l'invio */ } }
+    }, Math.max(10, Math.min(15000, Math.floor(Math.min(fermo, ogni, attesaRisposta) / 4))));
     r.on('error', e => chiudi(male, e));
-    fs.createReadStream(file).on('error', e => { r.destroy(e); chiudi(male, e); }).pipe(r);
+    const flusso = fs.createReadStream(file, { highWaterMark: 1 << 20 });
+    flusso.on('error', e => { r.destroy(e); chiudi(male, e); });
+    flusso.pipe(r);
+    flusso.on('data', d => { letti += d.length; mosso = Date.now(); });
+    flusso.on('end', () => { tuttoLetto = Date.now(); });
   });
 }
 
@@ -109,7 +132,8 @@ async function corpoFinoA(r, massimo) {
 /* caricaMappa: il lavoro vero. base = «https://<server>/<spazio>/»; pubblico = «https://<nome della zona>/»;
    richiesta = fetch (nelle prove: archiviazione e zona finte); manda = mandaFile (nelle prove: finto). */
 export async function caricaMappa({ file, indice, cartella = '', base, pubblico, chiave, provenienza = 'https://app.example', richiesta = fetch, manda = mandaFile,
-  scrivi = console.log, attesa = 1000, tempo = TEMPO_MASSIMO, tempoFile = TEMPO_FILE, massimoTasselli = MASSIMO_TASSELLI }) {
+  scrivi = console.log, segui = console.log, attesa = 1000, tempo = TEMPO_MASSIMO, tempoFile = TEMPO_FILE, fermoFile = FERMO_FILE, rispostaFile = RISPOSTA_FILE,
+  ogniFile = OGNI, massimoTasselli = MASSIMO_TASSELLI }) {
   if (!chiave) throw fermo('manca la password dello spazio della mappa (segreto di GitHub non impostato)');
   if (!/^https:\/\/[^/]+\/[^/]+\/$/.test(base || '')) throw fermo('indirizzo dello spazio fuori forma');
   if (!/^https:\/\/[a-z0-9.-]+\/$/.test(pubblico || '')) throw fermo('indirizzo pubblico della mappa fuori forma');
@@ -222,24 +246,32 @@ export async function caricaMappa({ file, indice, cartella = '', base, pubblico,
     if (!uguale(gia)) throw fermo(`nello spazio c'è già un file ${nome} con un contenuto diverso: un file della mappa non si sovrascrive mai. Nulla è stato toccato`);
     scrivi(`${nome} (${peso(lungo)}) è già nello spazio, uguale: non si ricarica.`);
   } else {
-    const inizio = Date.now();
-    let ultimo = '';
+    const motivi = [];
+    let msRiuscito = 0;
     for (let giro = 0; giro < TENTATIVI_FILE; giro++) {
       tentativi++;
-      let r = null;
-      try { r = await manda(indirizzo(nome), { headers: Object.assign({}, testa, { 'Content-Type': 'application/octet-stream', Checksum: impronta }), file, tempo: tempoFile }); }
-      catch (e) { ultimo = guasto(e, null, tempoFile); }
+      let r = null, ultimo = '';
+      const t0 = Date.now();
+      try {
+        r = await manda(indirizzo(nome), { headers: Object.assign({}, testa, { 'Content-Type': 'application/octet-stream', Checksum: impronta }), file,
+          tempo: tempoFile, fermo: fermoFile, attesaRisposta: rispostaFile, ogni: ogniFile,
+          avanzamento: (n, tot, ms) => segui(`… ${nome}: partiti ${peso(n)} su ${peso(tot)} in ${minuti(ms)}`) });
+      } catch (e) {
+        ultimo = e && e.code === 'FERMO' ? `invio fermo per ${minuti(fermoFile)}` : e && e.code === 'RISPOSTA' ? `nessuna risposta entro ${minuti(rispostaFile)} dall'ultimo byte`
+          : e && e.code === 'TEMPO' ? `superato il tempo massimo di ${minuti(tempoFile)}` : guasto(e, null, tempoFile);
+      }
       if (r) {
-        if (r.status >= 200 && r.status <= 299) { caricato = true; break; }
+        if (r.status >= 200 && r.status <= 299) { caricato = true; msRiuscito = Date.now() - t0; break; }
         if (r.status !== 400 && r.status < 500) throw fermo(`${nome} non si carica (${rifiuto(r)})`);
         ultimo = rifiuto(r);
       }
-      if (giro < TENTATIVI_FILE - 1) await pausa(attesa * 5 * (giro + 1));
+      motivi.push(ultimo);
+      if (giro < TENTATIVI_FILE - 1) { segui(`${nome}: tentativo n. ${tentativi} non riuscito (${ultimo}); riprovo.`); await pausa(attesa * 5 * (giro + 1)); }
     }
-    if (!caricato) throw fermo(`${nome} non si carica dopo ${tentativi} tentativi (${ultimo})`);
+    if (!caricato) throw fermo(`${nome} non si carica dopo ${tentativi} tentativi (${motivi.join('; ')})`);
     const dopo = (await radice()).find(v => v.ObjectName === nome && !v.IsDirectory);
     if (!dopo || !uguale(dopo)) throw fermo(`${nome} è stato mandato, ma nello spazio non risulta uguale: l'indice non è stato toccato`);
-    scrivi(`${nome} caricato: ${peso(lungo)} in ${durata(Date.now() - inizio)}` + (tentativi > 1 ? `, al tentativo n. ${tentativi}` : '') + '.');
+    scrivi(`${nome} caricato: ${peso(lungo)} in ${minuti(msRiuscito)} (${velocita(lungo, msRiuscito)})` + (motivi.length ? `, al tentativo n. ${tentativi} (prima: ${motivi.join('; ')})` : '') + '.');
   }
 
   /* 5. la cartella di tasselli */
