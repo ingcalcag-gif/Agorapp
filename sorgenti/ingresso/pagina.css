@@ -1,0 +1,25 @@
+/* Pagina d'ingresso dell'app della redazione (sorgenti/ingresso/): i colori sono quelli dell'app, i caratteri quelli
+   del dispositivo, perché i caratteri dell'app stanno dietro il portiere. */
+:root{--fondo:#F5F0E8;--superficie:#FFFDF8;--linea:rgba(60,50,30,.28);--testo:#1C1712;--testo-2:#5C5246;--verde:#2D5A3D;--verde-premuto:#1F4029;--su-verde:#FDFAF4;--rosso:#B3261E;--rosso-tenue:#FBE9E7}
+@media (prefers-color-scheme: dark){:root{--fondo:#16130F;--superficie:#211D18;--linea:rgba(242,235,224,.30);--testo:#F2EBE0;--testo-2:#B5A998;--verde:#86B795;--verde-premuto:#A3CDB0;--su-verde:#12201A;--rosso:#F2B8B5;--rosso-tenue:#3A1F1C}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--fondo);color:var(--testo);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:24px;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+section{display:flex;flex-direction:column;gap:10px;background:var(--superficie);border:1px solid var(--linea);border-radius:14px;padding:16px}
+h1{font-size:28px;line-height:34px;margin:0;font-weight:700}
+h2{font-size:18px;line-height:24px;margin:0}
+p{margin:0}
+.sopra{font-size:13px;line-height:18px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--testo-2)}
+.piccolo{font-size:13px;line-height:19px;color:var(--testo-2)}
+label{font-weight:600}
+input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--linea);background:var(--fondo);color:var(--testo);font:inherit;padding:8px 12px}
+.tasto{min-height:48px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:6px 12px;text-align:center;text-decoration:none}
+.tasto.pri{background:var(--verde);border:0;color:var(--su-verde)}
+.tasto.pri:hover{background:var(--verde-premuto)}
+.tasto.sec{background:var(--superficie);border:1px solid var(--linea);color:var(--testo)}
+.tasto[disabled]{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+.err{color:var(--rosso);background:var(--rosso-tenue);border-radius:12px;padding:10px 12px}
+.codice{font-size:40px;line-height:48px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;text-align:center;padding:6px 0}

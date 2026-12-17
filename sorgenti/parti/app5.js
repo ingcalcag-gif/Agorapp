@@ -65,7 +65,8 @@ function fSenzaRete(){
 const NOVITA = {file:null, avviso:null};
 function cercaNovita(){
   if(!MODULI.avvisi || !window.fetch) return;
-  fetch('avvisi.json', {cache:'no-cache', credentials:'omit'}).then(r => r.ok ? r.json() : null).then(j => { NOVITA.file = j; mostraNovita(); }).catch(() => {});
+  /* nell'app della redazione il file sta dietro il portiere, e la richiesta porta il lasciapassare del dispositivo */
+  fetch('avvisi.json', {cache:'no-cache', credentials:/*@pub*/'omit'/*@fine*//*@red*/'same-origin'/*@fine*/}).then(r => r.ok ? r.json() : null).then(j => { NOVITA.file = j; mostraNovita(); }).catch(() => {});
 }
 function mostraNovita(){
   const slot = $('novita-slot'); if(!slot) return;

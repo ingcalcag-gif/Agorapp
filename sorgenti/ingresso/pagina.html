@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- Pagina d'ingresso dell'app della redazione, montata da sorgenti/build.js (sorgenti/ingresso/): non modificare qui. -->
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>{nome} · Redazione — Ingresso</title>
+<link rel="icon" href="../icone/icona-192.png">
+<link rel="stylesheet" href="ingresso.css?v=@@CSS@@">
+</head>
+<body>
+<main>
+  <p class="sopra">{nome} · Redazione</p>
+  <h1>Ingresso</h1>
+  <p id="stato" role="status" aria-live="polite">Un attimo…</p>
+  <p id="errore" class="err" role="alert" hidden></p>
+
+  <section id="s-invito" aria-labelledby="t-invito" hidden>
+    <h2 id="t-invito">Chiedi di entrare</h2>
+    <p>Scrivi la parola d’invito che ti è stata detta a voce: sono tre parole. Vale 48 ore e una volta sola.</p>
+    <label for="invito">Parola d’invito</label>
+    <input id="invito" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="100">
+    <button id="b-richiedi" class="tasto pri" type="button">Chiedi di entrare</button>
+  </section>
+
+  <section id="s-attesa" aria-labelledby="t-attesa" hidden>
+    <h2 id="t-attesa">Richiesta inviata</h2>
+    <p>Leggi a voce questo codice a chi ti ha dato la parola d’invito:</p>
+    <p id="codice" class="codice"></p>
+    <p>Appena ricevi il via libera, questa pagina apre l’app da sola. Tienila aperta, oppure tocca «Riprova» più tardi.</p>
+    <button id="b-riprova" class="tasto pri" type="button">Riprova</button>
+  </section>
+
+  <section id="s-scaduto" aria-labelledby="t-scaduto" hidden>
+    <h2 id="t-scaduto">Il via libera è scaduto</h2>
+    <p id="scaduto-quando"></p>
+    <p>Chiedi a chi gestisce i dispositivi di rinnovarlo, poi tocca «Riprova». Non serve una nuova parola d’invito.</p>
+    <button id="b-riprova2" class="tasto pri" type="button">Riprova</button>
+  </section>
+
+  <section id="s-avvio" aria-labelledby="t-avvio" hidden>
+    <h2 id="t-avvio">Primo avvio</h2>
+    <p>Solo per chi allaccia il servizio: il codice di primo avvio messo tra i segreti del portiere. Dopo l’ingresso va tolto dai segreti.</p>
+    <label for="avvio">Codice di primo avvio</label>
+    <input id="avvio" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="200">
+    <button id="b-avvia" class="tasto sec" type="button">Entra con il codice</button>
+  </section>
+
+  <section id="s-riprova" hidden>
+    <button id="b-riprova3" class="tasto pri" type="button">Riprova</button>
+  </section>
+
+  <section id="s-dentro" hidden>
+    <a id="apri-app" class="tasto pri" href="../">Apri l’app</a>
+  </section>
+
+  <p id="mio" class="piccolo" hidden>Codice di controllo di questo dispositivo: <b id="mio-codice"></b></p>
+  <p class="piccolo">Questa pagina non chiede nomi né password. Sul dispositivo resta soltanto una tessera, che serve a riconoscerlo: non si può copiare su un altro dispositivo.</p>
+</main>
+<script src="ingresso.js?v=@@JS@@"></script>
+</body>
+</html>

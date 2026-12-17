@@ -47,7 +47,7 @@ const delVendor = u => VENDOR.filter(c => !c.solo || c.solo === u);
 const fileVendor = u => new Set(delVendor(u).flatMap(c => Object.keys(c.file).concat(c.nomeLicenza || 'LICENSE.txt').map(f => 'lib/' + c.cartella + '/' + f)));
 const FILE_VENDOR_TUTTI = fileVendor(null).size ? new Set(VENDOR.flatMap(c => Object.keys(c.file).concat(c.nomeLicenza || 'LICENSE.txt').map(f => 'lib/' + c.cartella + '/' + f))) : new Set();
 /* robots.txt: solo nell'app della redazione, che chiede di non essere indicizzata. */
-const SOLO_REDAZIONE = /^robots\.txt$/;
+const SOLO_REDAZIONE = /^(robots\.txt|ingresso\/(index\.html|ingresso\.js|ingresso\.css))$/;   // dal 16/12/2026 la pagina d'ingresso (sorgenti/ingresso/)
 
 function prova() {
   const e = esito('Componenti di terzi e licenze');

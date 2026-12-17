@@ -25,14 +25,20 @@
      della configurazione, scritte qui dal montaggio. Così la politica dei contenuti, il divieto di cornice e i limiti
      ai permessi valgono anche dalla seconda apertura e senza rete (controllo del 30/11/2026, difetto C-1).
 
-   Nessun identificativo, nessun conteggio: le richieste sono senza credenziali e senza parametri che dipendano dal telefono.
+   Nessun identificativo, nessun conteggio: nell'app pubblica le richieste sono senza credenziali e senza parametri che
+   dipendano dal telefono. Nell'app della redazione le richieste dei file dell'app portano il lasciapassare del
+   dispositivo, che il portiere chiede per consegnarli (CREDENZIALI, qui sotto).
 
-   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i quattro valori qui sotto. */
+   Il montaggio (sorgenti/build.js) mette qui sopra il modulo della memoria e riempie i cinque valori qui sotto. */
 'use strict';
 const VERSIONE = /*@@VERSIONE@@*/'';
 const COPIA = /*@@COPIA@@*/{};      // {percorso: impronta} di ogni file dell'app
 const PIGRI = /*@@PIGRI@@*/[];      // file che si conservano solo quando servono (dal blocco 10 nessuno)
 const INTESTAZIONI = /*@@INTESTAZIONI@@*/{};   // le intestazioni di sicurezza di questa app (sorgenti/intestazioni.json)
+/* Con quali credenziali si chiedono i file dell'app. Nell'app pubblica nessuna («omit»). Nell'app della redazione i
+   file stanno dietro il portiere (sportelli/portiere.js, 16/12/2026), che li consegna soltanto con il lasciapassare del
+   dispositivo: lì il montaggio scrive «same-origin», e la richiesta porta quel lasciapassare soltanto al proprio indirizzo. */
+const CREDENZIALI = /*@@CREDENZIALI@@*/'omit';
 
 const BASE = new URL('./', self.location.href).href;
 const PERCORSO_BASE = new URL(BASE).pathname;
@@ -82,7 +88,7 @@ async function prendi(c, p) {
   for (let t = 0; t < TENTATIVI; t++) {
     if (t) await pausa(t * 1500);
     let r;
-    try { r = await fetch(indirizzo(p), { cache: t ? 'reload' : 'no-cache', credentials: 'omit' }); } catch (e) { ultimo = errore(p, 'rete'); continue; }
+    try { r = await fetch(indirizzo(p), { cache: t ? 'reload' : 'no-cache', credentials: CREDENZIALI }); } catch (e) { ultimo = errore(p, 'rete'); continue; }
     if (r.redirected && new URL(r.url).origin !== self.location.origin) throw errore(p, 'altrove');
     if (!r.ok) { ultimo = errore(p, 'risposta', r.status); continue; }
     let dati;

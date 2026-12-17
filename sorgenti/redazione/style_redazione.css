@@ -45,3 +45,15 @@
 .pb-ripr-rich{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--linea)}
 /* «Esporta per assistenza» (T-049): il file che parte, così com'è */
 .pa-anteprima{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:18px;margin:0;padding:10px;border-radius:10px;border:1px solid var(--linea);flex-shrink:0}
+
+/* ---------- Dispositivi e ingresso (dispositivi.js; 16/12/2026) ---------- */
+.dv-parola{font-size:22px;line-height:28px;font-weight:700;letter-spacing:.02em;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.dv-codice{font-size:30px;line-height:36px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.dv-lista .menu-r>div{gap:4px}
+.dv-azioni{display:flex;flex-wrap:wrap;gap:4px 16px}
+.dv-azioni .link{min-height:32px}
+/* il riquadro che ferma l'app quando il dispositivo non ha il via libera: copre tutto */
+.blocco-ingresso{position:fixed;inset:0;z-index:1000;background:var(--fondo);display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));overflow:auto}
+.blocco-scatola{max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px;background:var(--superficie);border:1px solid var(--linea-forte);border-radius:16px;padding:20px}
+.blocco-scatola h2{margin:0;font-size:20px;line-height:26px}
+.blocco-scatola p{font-size:15px;line-height:22px}

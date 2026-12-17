@@ -34,7 +34,7 @@
   'use strict';
 
   const VERSIONE = 1;
-  const VOCE = 'red_ingresso';                 // la voce della base di dati del dispositivo (memoria.js)
+  const VOCE = 'red_ingresso';                 // la voce della base di dati del dispositivo (memoria.js); nel codice sta scritta per esteso, così la prova della memoria la riconosce
   const PORTA = 'ingresso/porta';              // l'indirizzo del portiere, dentro l'app
   const PAROLE_INVITO = 3;                     // parole di un invito (2048 alla terza: circa 33 bit; vale 48 ore, una volta)
   const PUBBLICA = /^[A-Za-z0-9_-]{87}$/;      // 65 byte in base64 per indirizzi: una chiave pubblica P-256
@@ -99,7 +99,7 @@
 
     async function tessera() {
       pronto();
-      const v = await dep.leggi(VOCE);
+      const v = await dep.leggi('red_ingresso');
       return v && v.v === VERSIONE && v.privata && typeof v.pubblica === 'string' && PUBBLICA.test(v.pubblica) && ID.test(v.id || '') ? v : null;
     }
     /* la tessera nasce qui e non esce: la parte segreta è creata non estraibile */
@@ -108,11 +108,11 @@
       const k = await sub().generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
       const pubblica = b64(await sub().exportKey('raw', k.publicKey));
       const t = { v: VERSIONE, id: await idDi(pubblica, o.cripto), pubblica, privata: k.privateKey, creato: new Date(ora()).toISOString() };
-      await dep.scrivi(VOCE, t);
+      await dep.scrivi('red_ingresso', t);
       return t;
     }
     const firma = async (t, testo) => b64(await sub().sign({ name: 'ECDSA', hash: 'SHA-256' }, t.privata, testoInByte(testo)));
-    async function dimentica() { pronto(); await dep.togli(VOCE); }
+    async function dimentica() { pronto(); await dep.togli('red_ingresso'); }
 
     /* Una richiesta al portiere. Risponde {stato, corpo}. «rete»: non si arriva al portiere; «assente»: a quell'indirizzo
        non c'è un portiere (banco di prova, copia dell'app senza portiere). */

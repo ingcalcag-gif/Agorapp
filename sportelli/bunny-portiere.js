@@ -25,6 +25,10 @@
                                         Il portiere delle prove ne usa un'altra («portiere-prove»): due elenchi distinti
      CODICE_PRIMO_AVVIO      segreto    facoltativo, almeno 20 caratteri: fa entrare il primo dispositivo, che nessuno
                                         può invitare. Si mette, si entra, e SI TOGLIE. È anche la leva di emergenza
+     IMPRONTE_DIREZIONE      variabile  facoltativa: le impronte delle chiavi di firma che possono gestire i dispositivi
+                                        (inviti, via libera, rinnovi), separate da virgole; sono quelle che si leggono
+                                        nella schermata «Chiavi» (spazi e maiuscole non contano). Senza, può farlo ogni
+                                        chiave ammessa dagli sportelli
      SERVER_SPAZIO           variabile  facoltativa: il server dell'archiviazione, solo dell'Unione europea
    Se una variabile o un segreto manca, o non ha la forma attesa, il portiere risponde «configurazione» con i nomi
    (mai i valori) e non fa altro.
@@ -73,6 +77,9 @@ const server = () => amb('SERVER_SPAZIO') || SERVER_AMMESSI[0];
 const M = globalThis.AGR_MODULI, P = M.portiere;
 const radiceApp = () => amb('RADICE_APP') || '/';
 const cartella = () => amb('CARTELLA_PORTIERE') || 'portiere';
+/* Le impronte si scrivono come nella schermata «Chiavi»: quattro gruppi di quattro cifre. Gli spazi e le maiuscole non
+   contano: il portiere le rimette nella forma attesa prima di confrontarle. */
+const direzione = () => amb('IMPRONTE_DIREZIONE').split(',').map(x => x.replace(/\s+/g, '').toLowerCase().replace(/(.{4})(?=.)/g, '$1 ')).filter(Boolean);
 /* Che cosa manca, o non va, tra le variabili e i segreti dello script: soltanto i nomi, mai i valori. */
 const OBBLIGATORIE = ['SPAZIO_APP', 'CHIAVE_SPAZIO_APP', 'SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'ORIGINE', 'SEGRETO_SESSIONI'];
 function manca() {
@@ -84,6 +91,7 @@ function manca() {
   if (!P.RADICE.test(radiceApp())) m.push('RADICE_APP');
   if (!P.CARTELLA.test(cartella())) m.push('CARTELLA_PORTIERE');
   if (amb('CODICE_PRIMO_AVVIO') && amb('CODICE_PRIMO_AVVIO').length < P.AVVIO_MIN) m.push('CODICE_PRIMO_AVVIO');
+  if (direzione().some(x => !M.pacchetto.IMPRONTA.test(x))) m.push('IMPRONTE_DIREZIONE');
   if (amb('SPAZIO_APP') && amb('SPAZIO_APP') === amb('SPAZIO_RISERVATO')) m.push('SPAZIO_APP');   // i file dell'app non stanno nello spazio riservato
   return m;
 }
@@ -93,7 +101,30 @@ const deposito = M.depositoBunny.crea({ fetch: (u, o) => fetch(u, o), server, pr
     'riservato/': { etichetta: 'riservato', nome: () => amb('SPAZIO_RISERVATO'), chiave: () => amb('CHIAVE_SPAZIO_RISERVATO') } } });
 let portiere = null;
 const ilPortiere = () => portiere || (portiere = P.crea({ deposito, pacchetto: M.pacchetto, ingresso: M.ingresso, origine: amb('ORIGINE'), radice: radiceApp(), cartella: cartella(),
-  segreto: () => amb('SEGRETO_SESSIONI'), primoAvvio: () => amb('CODICE_PRIMO_AVVIO'), intestazioni: INTESTAZIONI }));
+  segreto: () => amb('SEGRETO_SESSIONI'), primoAvvio: () => amb('CODICE_PRIMO_AVVIO'), direzione, intestazioni: INTESTAZIONI }));
+
+/* Il corpo di una richiesta, letto con un tetto: chi manda un corpo lunghissimo senza dichiararne la lunghezza non fa
+   leggere al portiere tutto il resto. Il tetto è in byte, quattro volte quello in caratteri della logica (un carattere
+   pesa al più quattro byte): la logica poi ricontrolla i caratteri. */
+async function testoCorto(request) {
+  if (!request.body) return '';
+  const lettore = request.body.getReader(), pezzi = [], tetto = 4 * P.MAX_CORPO;
+  let n = 0;
+  for (;;) {
+    const { done, value } = await lettore.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > tetto) {
+      try { await lettore.cancel(); } catch (e) { /* niente da fare */ }
+      const x = new Error('portiere: richiesta troppo lunga'); x.lungo = true; throw x;
+    }
+    pezzi.push(value);
+  }
+  const tutto = new Uint8Array(n);
+  let i = 0;
+  for (const p of pezzi) { tutto.set(p, i); i += p.byteLength; }
+  return new TextDecoder().decode(tutto);
+}
 
 const JSON_TESTA = { 'content-type': 'application/json', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow' };
 async function gestisci(request) {
@@ -106,7 +137,7 @@ async function gestisci(request) {
   let percorso = '';
   try { percorso = new URL(request.url).pathname; } catch (e) { percorso = ''; }
   const r = await ilPortiere().ricevi({ metodo: request.method, percorso, cookie: h('cookie'), origine: h('origin'), destinazione: h('sec-fetch-dest'), accetta: h('accept'),
-    lunghezza: Number(h('content-length')) || 0, testo: () => request.text(),
+    lunghezza: Number(h('content-length')) || 0, testo: () => testoCorto(request),
     cartello: { versione: VERSIONE_SPORTELLO, nodo: n, entrata: entrata(request) } });
   return new Response(r.corpo, { status: r.stato, headers: r.testa });
 }

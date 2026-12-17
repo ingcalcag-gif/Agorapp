@@ -4,7 +4,8 @@
    contiene una riga (libro mastro, § 2.4, «Due app dallo stesso codice»; § 3.11).
 
    L'app della redazione si apre già con gli strumenti: non c'è più una password scritta nel codice. Chi può aprirla
-   lo decide l'indirizzo protetto (Fase 2); chi può pubblicare lo decide la firma (T-034, blocco 9).
+   lo decide il portiere, che riconosce il dispositivo (dispositivi.js, dal 16/12/2026); chi può pubblicare lo decide
+   la firma (T-034, blocco 9).
 
    I pezzi comuni chiamano da qui, dentro i tratti riservati all'app della redazione: FOGLI_RED (i fogli), clickRed, azioneRed, inputRed,
    cambioRed (le interazioni), boxAdmin (il riquadro nella scheda). */
@@ -18,7 +19,7 @@ const boxAdmin = e => '';
 function fAdmin(){
   const testa = `<div class="riga-titolo"><div><h2>${tr('Strumenti della redazione')}</h2><p class="meta">${tr('Solo per chi pubblica gli eventi raccolti')}</p></div>${chiudiBtn()}</div>`;
   const ch = CH.stato, statoChiavi = !ch ? tr('Un attimo…') : ch.ci_sono ? tr('Dispositivo: {d}',{d:esc(ch.dispositivo)}) : ch.revocata ? tr('Revocate su questo dispositivo') : tr('Da creare: servono per salvare e pubblicare gli eventi');
-  const corpo = `${promemoriaHtml()}<button class="riga-int mz-voce" data-az="admin-misure"><span class="mz-tondo-v" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2.5 15.5h13M4.5 13V9M8 13V4.5M11.5 13V7M15 13V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><div><span class="t">${tr('Misure')}</span><span class="meta">${tr('Il polso della città: offerta, rete, accessi, qualità. Senza guardare le persone.')}</span></div>${freccia}</button>
+  const corpo = `${promemoriaHtml()}${promemoriaIngresso()}<button class="riga-int mz-voce" data-az="admin-misure"><span class="mz-tondo-v" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2.5 15.5h13M4.5 13V9M8 13V4.5M11.5 13V7M15 13V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><div><span class="t">${tr('Misure')}</span><span class="meta">${tr('Il polso della città: offerta, rete, accessi, qualità. Senza guardare le persone.')}</span></div>${freccia}</button>
     <div class="menu-lista">
       <button class="menu-r" data-az="pubblica">${icoCal()}<div><span class="t">${tr('Pubblicazione')}</span><span class="meta">${tr('Eventi pubblicati, nuovo evento, correzione, sospensione, ritiro e storico')}</span></div>${freccia}</button>
       <button class="menu-r" data-az="segnalazioni">${icoNote}<div><span class="t">${tr('Segnalazioni')}</span><span class="meta">${tr('Arrivate con il modulo «Segnala»: lettura e righe dei registri')}</span></div>${freccia}</button>
@@ -26,6 +27,7 @@ function fAdmin(){
       <button class="menu-r" data-az="admin-modello">${icoNote}<div><span class="t">${tr('Scarica il modello Excel')}</span><span class="meta">${tr('Le colonne del file degli eventi, i valori ammessi e l’elenco degli strati')}</span></div>${freccia}</button></div>
     <div class="menu-lista">
       <button class="menu-r" data-az="chiavi">${icoLucchetto(16)}<div><span class="t">${tr('Chiavi')}</span><span class="meta">${statoChiavi}</span></div>${freccia}</button>
+      <button class="menu-r" data-az="dispositivi">${icoLucchetto(16)}<div><span class="t">${tr('Dispositivi')}</span><span class="meta">${statoIngressoDv()}</span></div>${freccia}</button>
       <button class="menu-r" data-az="archivio">${icoNote}<div><span class="t">${tr('Archivio')}</span><span class="meta">${tr('Registri e allegati cifrati: deposito, elenco, copia su memoria fisica')}</span></div>${freccia}</button>
       <button class="menu-r" data-az="copia-sicurezza">${icoNote}<div><span class="t">${tr('Copia di sicurezza degli eventi')}</span><span class="meta">${tr('Fuori da Bunny, cifrata: scaricala e prova il ripristino')}</span></div>${freccia}</button>
       <button class="menu-r" data-az="verifica">${icoNote}<div><span class="t">${tr('Viene dal nostro archivio?')}</span><span class="meta">${tr('Controlla un identificativo o un file copiato')}</span></div>${freccia}</button></div>
@@ -114,7 +116,7 @@ function scaricaModello(){
    ricerche di un nome, segnalazioni, «Togli il nome», importazioni da Excel e da calendario. */
 function redazioneAlLavoro(){
   try{
-    return !!(PB.lavoro || PB.attesa || (PB.sistema && PB.sistema.lavoro) || CH.lavoro || CS.lavoro || PA.lavoro || AR.lavoro || RN.lavoro || RP.lavoro || SG.lavoro || TN.lavoro
+    return !!(PB.lavoro || PB.attesa || (PB.sistema && PB.sistema.lavoro) || CH.lavoro || CS.lavoro || PA.lavoro || AR.lavoro || DV.lavoro || DV.invito || RN.lavoro || RP.lavoro || SG.lavoro || TN.lavoro
       || (IX.stato && (IX.stato.lavoro || IX.stato.fase==='leggo' || IX.stato.fase==='cerco')) || (CAL.stato && CAL.stato.fase==='leggo'));
   }catch(e){ return false; }
 }
@@ -131,6 +133,7 @@ function azioneRed(az, t){
   if(azioneChiavi(az, t)) return;
   if(azioneSg(az, t)) return;   /* le segnalazioni (segnalazioni.js, T-052) */
   if(azioneAr(az, t) || azioneCs(az, t)) return;   /* l'archivio dei registri e la copia di sicurezza (archivio.js, copia-sicurezza.js; T-053, T-054) */
+  if(azioneDv(az, t)) return;   /* i dispositivi che possono aprire l'app (dispositivi.js; fine di T-065) */
   if(DIRITTI.some(d => d.azione && d.azione(az, t))) return;
   if(azionePubblica(az, t)) return;
   switch(az){
@@ -149,6 +152,7 @@ function inputRed(el){
   if(inputChiavi(el)) return true;
   if(inputSg(el)) return true;
   if(inputCs(el)) return true;
+  if(inputDv(el)) return true;
   if(DIRITTI.some(d => d.input && d.input(el))) return true;
   if(inputPubblica(el)) return true;
   return false;
