@@ -43,6 +43,8 @@ All'apertura, l'app chiede al portiere una sfida, la firma con la tessera e rice
 
 Il primo dispositivo non ha nessuno che lo inviti. Entra con il **codice di primo avvio**: un segreto di almeno venti caratteri che il Responsabile infrastruttura mette tra i segreti dello script (`CODICE_PRIMO_AVVIO`). Finché c'è, la pagina d'ingresso mostra il riquadro «Primo avvio». Dopo l'ingresso **si toglie**: senza quel segreto il primo avvio è chiuso.
 
+I due segreti dello script (`SEGRETO_SESSIONI` e `CODICE_PRIMO_AVVIO`) si generano nella schermata «Dispositivi», riquadro «Per chi allaccia il portiere su Bunny», anche da un dispositivo senza le chiavi della Redazione. L'app non li conserva e non li manda a nessuno: si copiano uno alla volta nei segreti dello script.
+
 La stessa strada è la leva di emergenza: se chi gestisce i dispositivi resta fuori (dispositivo perso, via libera scaduto), rimette il segreto, entra, e lo toglie.
 
 ## Che cosa protegge, e che cosa no
@@ -57,7 +59,7 @@ La stessa strada è la leva di emergenza: se chi gestisce i dispositivi resta fu
 
 I comandi della schermata «Dispositivi» partono come pacchetti firmati con la chiave del dispositivo, come per gli sportelli (`sorgenti/moduli/pacchetto.js`: operazioni `dispositivi`, `invita`, `ritira`, `ammetti`, `rinnova`, `nomina`, `escludi`). Il portiere li accetta soltanto da una chiave ammessa in `chiavi.json` e non revocata.
 
-Con la variabile `IMPRONTE_DIREZIONE` dello script si restringe ancora: soltanto le chiavi di quell'elenco (le impronte che si leggono nella schermata «Chiavi», separate da virgole) possono gestire i dispositivi; le altre ricevono «ruolo». Senza la variabile, ogni chiave ammessa può farlo.
+Con la variabile `IMPRONTE_DIREZIONE` dello script si restringe ancora: soltanto le chiavi di quell'elenco (le impronte che si leggono nella schermata «Chiavi», separate da virgole; spazi e maiuscole non contano) possono gestire i dispositivi. Le altre ricevono «ruolo», ma soltanto dopo aver firmato giusto: chi non sa firmare riceve «firma», e non scopre quali chiavi stanno nell'elenco. Senza la variabile, ogni chiave ammessa può farlo.
 
 ## Che cosa conserva il portiere
 
@@ -65,9 +67,12 @@ Nello spazio riservato, nella sua cartella (`portiere/`; il portiere delle prove
 
 | File | Che cosa contiene | Per quanto |
 | --- | --- | --- |
-| `dispositivi.json` | Per ogni dispositivo: identificativo (dall'impronta della tessera), parte pubblica della tessera, stato (in attesa, con il via libera, tolto), giorni di creazione, del via libera, della scadenza, dell'esclusione; l'impronta della chiave che ha dato il via libera; il **nome scritto da chi gestisce i dispositivi, cifrato** con la chiave del registro della Redazione. Per ogni invito aperto: impronta della parola con un sale (mai la parola), scadenza, giorni, nome cifrato. I tentativi sbagliati dell'ultimo quarto d'ora (soltanto l'ora). | Inviti: 48 ore. Richieste senza risposta: 7 giorni. Dispositivi tolti: 90 giorni, o prima con «Cancella la riga». Dispositivi con il via libera: finché non si tolgono. |
+| `dispositivi.json` | Per ogni dispositivo: identificativo (dall'impronta della tessera), parte pubblica della tessera, stato (in attesa, con il via libera, tolto), giorni di creazione, del via libera, della scadenza, dell'esclusione; l'impronta della chiave che ha dato il via libera; il **nome scritto da chi gestisce i dispositivi, cifrato** con la chiave del registro della Redazione. Per ogni invito aperto: impronta della parola con un sale (mai la parola), scadenza, giorni, nome cifrato. | Inviti: 48 ore. Richieste senza risposta: 7 giorni. Dispositivi tolti: 90 giorni, o prima con «Cancella la riga». Dispositivi con il via libera: finché non si tolgono. |
+| `porta.json` | Le parole d'invito e i codici di primo avvio sbagliati dell'ultimo quarto d'ora (soltanto l'ora) e, se c'è, fino a quando le richieste nuove sono chiuse | Un quarto d'ora |
 | `visti.json` | I numeri dei pacchetti firmati ricevuti negli ultimi dieci minuti, per rifiutare le ripetizioni | Dieci minuti |
 | `tentativi.json` | Le firme sbagliate dell'ultimo quarto d'ora, per impronta di chiave | Un quarto d'ora |
+
+L'elenco dei dispositivi lo cambiano soltanto un comando firmato della Redazione, una parola d'invito giusta o il codice di primo avvio giusto: chi martella la porta con parole sbagliate scrive soltanto nel file della porta, e non fa mai riscrivere l'elenco.
 
 Il portiere **non può leggere i nomi**: li cifra l'app prima di mandarli, e li rilegge soltanto un dispositivo che ha la chiave del registro. **Non legge e non conserva l'indirizzo di rete** di chi scrive, né il tipo di browser. **Non tiene un diario degli ingressi**: non sa e non scrive quando un dispositivo è entrato. I diari di Bunny sulla zona dello script sono spenti («Drop all»), come per gli sportelli.
 
@@ -80,9 +85,9 @@ Sul dispositivo: la tessera (`red_ingresso`) e, nello storico delle operazioni d
 - Codice di primo avvio: stessa regola dei dieci tentativi.
 - Firme della Redazione: cinque sbagliate fermano quella chiave per quindici minuti, come negli sportelli.
 - Al più 20 inviti aperti e 200 dispositivi.
-- Una richiesta di scrittura vale soltanto se parte dall'indirizzo dell'app (intestazione `Origin`), ed è lunga al più 20.000 caratteri.
+- Una richiesta di scrittura vale soltanto se parte dall'indirizzo dell'app (intestazione `Origin`), ed è lunga al più 20.000 caratteri; se non dichiara la sua lunghezza, il portiere smette di leggerla oltre il tetto.
 - Sfida per rientrare: firmata dal portiere, vale due minuti e per un solo dispositivo; la firma del dispositivo vale per un solo indirizzo.
-- I file di tutti (pagina d'ingresso, icone, nome dell'app, `robots.txt`, `emergenza.json`) il portiere li tiene in memoria un minuto: chi martella la pagina d'ingresso non fa partire una richiesta all'archiviazione per ogni colpo.
+- I file di tutti sono un elenco chiuso, uno per uno: la pagina d'ingresso, le tre icone, il nome dell'app (`manifest.webmanifest`), `robots.txt`, `emergenza.json`. Un nome inventato riceve «vietato» senza che il portiere tocchi l'archiviazione. Questi file il portiere li tiene in memoria un minuto: chi martella la pagina d'ingresso non fa partire una richiesta all'archiviazione per ogni colpo. `prove/portiere.js` controlla che l'elenco coincida con i file che il montaggio produce.
 
 Ciò che il portiere non può fare da solo: limitare il numero di richieste per indirizzo di rete (non lo legge). Quello è compito dei limiti della zona di consegna su Bunny (giorno 7 della Fase 2).
 

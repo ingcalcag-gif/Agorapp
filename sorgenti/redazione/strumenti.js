@@ -27,7 +27,7 @@ function fAdmin(){
       <button class="menu-r" data-az="admin-modello">${icoNote}<div><span class="t">${tr('Scarica il modello Excel')}</span><span class="meta">${tr('Le colonne del file degli eventi, i valori ammessi e l’elenco degli strati')}</span></div>${freccia}</button></div>
     <div class="menu-lista">
       <button class="menu-r" data-az="chiavi">${icoLucchetto(16)}<div><span class="t">${tr('Chiavi')}</span><span class="meta">${statoChiavi}</span></div>${freccia}</button>
-      <button class="menu-r" data-az="dispositivi">${icoLucchetto(16)}<div><span class="t">${tr('Dispositivi')}</span><span class="meta">${statoIngressoDv()}</span></div>${freccia}</button>
+      <button class="menu-r" data-az="dispositivi">${icoOrg}<div><span class="t">${tr('Dispositivi')}</span><span class="meta">${statoIngressoDv()}</span></div>${freccia}</button>
       <button class="menu-r" data-az="archivio">${icoNote}<div><span class="t">${tr('Archivio')}</span><span class="meta">${tr('Registri e allegati cifrati: deposito, elenco, copia su memoria fisica')}</span></div>${freccia}</button>
       <button class="menu-r" data-az="copia-sicurezza">${icoNote}<div><span class="t">${tr('Copia di sicurezza degli eventi')}</span><span class="meta">${tr('Fuori da Bunny, cifrata: scaricala e prova il ripristino')}</span></div>${freccia}</button>
       <button class="menu-r" data-az="verifica">${icoNote}<div><span class="t">${tr('Viene dal nostro archivio?')}</span><span class="meta">${tr('Controlla un identificativo o un file copiato')}</span></div>${freccia}</button></div>
