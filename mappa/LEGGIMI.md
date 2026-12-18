@@ -81,13 +81,16 @@ Il caricamento parte solo con la variabile del repository `MAPPA_CARICA_SU_BUNNY
 5. la prova delle richieste a pezzi: dall'indirizzo pubblico della zona (`indirizzi.mappa` della configurazione), come farà il telefono, chiede tre pezzi del file (inizio, metà, fine) e vuole 206, i byte giusti e l'intestazione `Access-Control-Allow-Origin`. Se non riesce, l'indice non si tocca e i telefoni restano sulla mappa di prima;
 6. per ultimo `mappa.json`, riletto subito dall'indirizzo pubblico: se la zona dà ancora quello vecchio, il lavoro fallisce e lo dice.
 
-Le versioni vecchie restano nello spazio. L'esito, con i tempi dei tre pezzi, sta nel riepilogo del lavoro.
+Le versioni vecchie restano nello spazio, tutte (decisione del 17/12/2026): servono a confrontare la città nel tempo, e costano centesimi al mese. L'esito, con i tempi dei tre pezzi, sta nel riepilogo del lavoro.
 
 ### Che cosa deve avere la zona della mappa su Bunny
 
 - «Optimize for large object delivery» acceso (pagina Caching): senza, un file non ancora in memoria non si legge a pezzi.
 - Una Edge rule «Override Cache Time» con valore 0 e condizione Request URL `*/mappa.json`: il file unico ha la versione nel nome e può restare in memoria a lungo, l'indice deve arrivare sempre fresco, altrimenti i telefoni non vedono la versione nuova. Né il fattorino né gli sportelli possono svuotare la memoria della zona.
 - Le intestazioni CORS per le estensioni `pmtiles`, `json` e `pbf`, perché l'app sta su un altro nome del dominio; «Block Direct URL File Access» spento, perché l'app manda le richieste senza provenienza (`Referrer-Policy: no-referrer`).
+- Una Edge rule «Set Response Header» (Request URL `*`) con `X-Content-Type-Options: nosniff` e `Strict-Transport-Security: max-age=31536000; includeSubDomains`; non la riserva dell'estrazione (`tdm-reservation`), per la licenza ODbL (art. 4.7 a; `LICENZE.md`).
+
+Sulla zona `particitymappa` tutto questo c'è dal 17/12/2026 (regole `nocachemappajson` e `intestazionimappa`), con la memoria dei file a un mese. La prima volta che un nodo di Bunny consegna un pezzo lo prende dall'archivio di Francoforte (circa mezzo secondo); per renderla più svelta si è valutato lo scudo di Bunny (Origin Shield, incluso nel prezzo) con un «riscaldamento» della mappa dopo ogni carico: per ora non serve (Lorenzo, 18/12/2026).
 
 ## Altre cartelle
 
