@@ -8,7 +8,7 @@
       richiama. Nessun conteggio di chi installa.
    2. Service worker di ogni uscita: l'elenco della copia è fatto di tutti i file dell'uscita, con l'impronta giusta,
       tranne i tre che arrivano sempre dalla rete; il numero di versione è lo stesso nella pagina e nel service
-      worker; nessun indirizzo di altri siti; l'interruttore d'emergenza parte spento.
+      worker; nessun indirizzo di altri siti; l'interruttore d'emergenza ha la forma giusta e non scarta la versione che si pubblica.
    3. Mappa sul telefono (sorgenti/moduli/mappa-locale.js): un tassello scaricato si conserva e poi non si riscarica;
       la copia non dipende da che cosa fa dei dati chi disegna; oltre il limite i più vecchi lasciano posto ai nuovi; i
       tasselli di un'altra versione della mappa si cancellano; la copia dell'indice si rilegge; gli errori di rete
@@ -94,10 +94,16 @@ async function prova() {
     if (/https?:\/\/(?!\$)/.test(sw.replace(/^const INTESTAZIONI = .*$/m, '').replace(/\/\*[\s\S]*?\*\//g, ''))) err(qui + 'sw.js: contiene un indirizzo scritto per esteso; il service worker lavora solo sui file dell\'app');
     if (/importScripts|indexedDB|localStorage|document\.cookie|navigator\.sendBeacon|XMLHttpRequest/.test(sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/strumento\('[a-zA-Z]+'\)/g, ''))) err(qui + 'sw.js: usa uno strumento che non gli serve');
     const em = JSON.parse(leggi('emergenza.json').toString('utf8'));
-    if (!Array.isArray(em.scarta) || em.scarta.length) err(qui + 'emergenza.json: l\'interruttore d\'emergenza deve partire spento ({"scarta": []})');
+    /* Fino al 22/12/2026 qui si pretendeva l'elenco vuoto. Ma il fattorino (pubblica.yml) fa questa prova prima di
+       caricare: con l'interruttore acceso non avrebbe pubblicato nulla, cioè la leva d'emergenza non si poteva tirare.
+       Ora l'elenco può contenere delle versioni, scritte bene, e mai quella che si sta pubblicando: i telefoni la
+       butterebbero via a ogni apertura e resterebbero senza la copia per l'uso senza rete. */
+    const scarta = Array.isArray(em.scarta) ? em.scarta : null;
+    if (!scarta || !scarta.every(v => v === '*' || /^[0-9a-f]{7}$/.test(v)) || new Set(scarta).size !== scarta.length) err(qui + 'emergenza.json: serve {"scarta": []}, oppure un elenco di numeri di versione di sette cifre senza doppioni («*» per tutte)');
+    else if (scarta.includes(versione)) err(qui + 'emergenza.json: dice di scartare la versione ' + versione + ', che è quella di questa uscita');
     const av = JSON.parse(leggi('avvisi.json').toString('utf8'));
     if (AVVISI.errori(av).length) err(qui + 'avvisi.json: ' + AVVISI.errori(av).join('; '));
-    if (u === 'pubblica') e.note.push(`versione ${versione}: ${Object.keys(copia).length} file nella copia dell'app; avvisi pubblicati: ${av.avvisi.length}; interruttore d'emergenza spento`);
+    if (u === 'pubblica') e.note.push(`versione ${versione}: ${Object.keys(copia).length} file nella copia dell'app; avvisi pubblicati: ${av.avvisi.length}; interruttore d'emergenza ${scarta && scarta.length ? 'ACCESO, da scartare: ' + scarta.join(', ') : 'spento'}`);
   }
   /* nessun conteggio di chi installa: l'app ascolta l'installazione solo per togliere il tasto «Installa» */
   const app5 = fs.readFileSync(path.join(SORGENTI, 'parti', 'app5.js'), 'utf8');
