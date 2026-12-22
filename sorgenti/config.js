@@ -19,7 +19,7 @@ module.exports = {
 
   // Riga di descrizione dell'app pubblica installata (manifest, «description»): la mostra il telefono quando propone
   // di installarla. Decisa il 09/12/2026 (piano della Fase 2, domanda A5); la prende dai testi pubblicati del 18/11/2026.
-  descrizione: 'Mappa degli eventi pubblici della città',
+  descrizione: 'Mappa degli eventi pubblici della città (prova di aggiornamento 2)',
 
   // Colori con cui il telefono presenta l'app installata (manifest, T-028): barra in alto e schermata d'avvio.
   aspetto: { colore_tema: '#FFFDF8', colore_sfondo: '#F5F0E8' },
