@@ -147,6 +147,11 @@
     const json = (stato, corpo, extra) => ({ stato, testa: testa(Object.assign({ 'content-type': 'application/json' }, extra || {})),
       corpo: JSON.stringify(Object.assign({ sportello: 'portiere', v: VERSIONE, ora: iso(ora()) }, corpo)) });
     const no = (stato, motivo, extra, intestazioni) => json(stato, Object.assign({ esito: 'rifiutato', motivo }, extra || {}), intestazioni);
+    /* Qui non c'è nulla. La risposta dice perché: «indirizzo», l'indirizzo sta fuori dall'app (la radice dice dove l'app
+       sta); «file», l'indirizzo è giusto ma quel file nell'app non c'è. Dice anche versione e nodo, se l'involucro li ha
+       dati: il 22/12/2026 un indirizzo aperto senza la sua parte finale ha risposto soltanto «manca», e sembrava un
+       guasto. Non dice mai il nome degli spazi né la cartella del portiere. */
+    const niente = (che, cartello) => no(404, 'manca', Object.assign({}, cartello || {}, { che, radice: o.radice || '/' }));
 
     /* ---------- I file riservati del portiere ---------- */
     function illeggibile(p) { const e = new Error('portiere: file riservato illeggibile ' + p); e.illeggibile = p; return e; }
@@ -228,11 +233,11 @@
     /* I file di tutti (pagina d'ingresso, icone) il portiere li tiene in memoria per un minuto: chi martella la pagina
        d'ingresso non fa partire una richiesta all'archiviazione per ogni colpo. Gli altri file passano così come sono. */
     const copie = new Map();
-    async function consegna(d, metodo, diTutti) {
+    async function consegna(d, metodo, diTutti, cartello) {
       const t = ora(), nota = diTutti ? copie.get(d.spazio) : null;
       if (nota && nota.fino > t) return { stato: 200, testa: testa({ 'content-type': tipo(d.file), 'content-length': String(nota.dati.byteLength) }), corpo: metodo === 'HEAD' ? null : nota.dati };
       const r = await dep.prendi('app/' + d.spazio);
-      if (!r) return no(404, 'manca');
+      if (!r) return niente('file', cartello);
       const h = { 'content-type': tipo(d.file) };
       if (diTutti) {
         const dati = new Uint8Array(await r.arrayBuffer());
@@ -491,7 +496,7 @@
     async function tratta(richiesta) {
       const t = ora(), metodo = String(richiesta.metodo || '').toUpperCase();
       const d = dentro(richiesta.percorso);
-      if (!d) return no(404, 'manca');
+      if (!d) return niente('indirizzo', richiesta.cartello);
       if (!d.file) return { stato: 308, testa: testa({ location: d.base }), corpo: null };
       if (d.file === PORTA) {
         /* a chi apre l'indirizzo della porta dal browser il portiere dice chi è, e ciò che l'involucro gli ha dato da
@@ -501,8 +506,8 @@
         return porta(richiesta, t);
       }
       if (metodo !== 'GET' && metodo !== 'HEAD') return no(405, 'forma', null, { allow: 'GET, HEAD' });
-      if (pubblico(d.file)) return consegna(d, metodo, true);
-      if (await dentroCon(richiesta.cookie, t)) return consegna(d, metodo, false);
+      if (pubblico(d.file)) return consegna(d, metodo, true, richiesta.cartello);
+      if (await dentroCon(richiesta.cookie, t)) return consegna(d, metodo, false, richiesta.cartello);
       /* senza lasciapassare: a chi apre una pagina, la pagina d'ingresso; a ogni altra richiesta, «vietato» */
       const pagina = richiesta.destinazione ? richiesta.destinazione === 'document' : /\btext\/html\b/.test(String(richiesta.accetta || ''));
       if (pagina) return { stato: 302, testa: testa({ location: d.base + INGRESSO }), corpo: null };

@@ -83,8 +83,15 @@ async function prova() {
   if (indice['tdm-reservation'] !== 1) e.errori.push('indice senza la riserva dell\'estrazione');
   const fine = Math.max(...Object.values(atteso).filter(t => t.includes('"eventi-quadrante"')).flatMap(t => JSON.parse(t).eventi.map(E.uscitaMs)));
   const giorniRestanti = Math.floor((fine - Date.now()) / 864e5);
-  e.note.push(`archivio di prova del ${da}: ${totale} eventi in ${Object.keys(indice.quadranti || {}).length} quadranti; ${Object.entries(regioni).map(([k, v]) => k + ' ' + v).join(', ')}; l'ultimo evento esce tra ${giorniRestanti} giorni`);
-  if (giorniRestanti < 7) e.note.push('l\'archivio di prova è quasi finito: rigeneralo con node strumenti/genera-archivio-prova.mjs');
+  /* prove/browser/agenda.js vuole almeno cinque eventi di Torino ancora sulla mappa: l'archivio serve fino a quando esce
+     il quinto a partire dall'ultimo, non fino all'ultimo evento (22/12/2026: le due volte in cui la prova si è fermata,
+     il 26/11 e il 10/12, qui si leggevano ancora settimane di margine) */
+  const torino = Object.values(atteso).filter(t => t.includes('"eventi-quadrante"')).flatMap(t => JSON.parse(t).eventi)
+    .filter(ev => ev.lat > 44.9 && ev.lat < 45.25 && ev.lng > 7.45 && ev.lng < 7.9).map(E.uscitaMs).sort((a, b) => b - a);
+  if (torino.length < 5) e.errori.push('l\'archivio di prova deve avere almeno cinque eventi a Torino');
+  const basta = torino[4] || 0, giorniUtili = Math.floor((basta - Date.now()) / 864e5);
+  e.note.push(`archivio di prova del ${da}: ${totale} eventi in ${Object.keys(indice.quadranti || {}).length} quadranti; ${Object.entries(regioni).map(([k, v]) => k + ' ' + v).join(', ')}; basta alle prove fino al ${new Date(basta).toISOString().slice(0, 10)} (${giorniUtili} giorni), l'ultimo evento esce tra ${giorniRestanti} giorni`);
+  if (giorniUtili < 7) e.note.push('l\'archivio di prova è quasi finito: rigeneralo con node strumenti/genera-archivio-prova.mjs');
 
   // 4. Un solo archivio.
   const fuori = elencaFile(RADICE).filter(f => /(^|\/)quadranti\/q\d{2}-\d{2}/.test(f) && !f.startsWith('prova/archivio/') && !f.includes('node_modules/'));

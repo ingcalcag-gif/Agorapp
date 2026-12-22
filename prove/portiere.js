@@ -117,7 +117,8 @@ async function prova() {
     return d;
   }
   const testo = async r => r.corpo == null ? '' : typeof r.corpo === 'string' ? r.corpo : new TextDecoder().decode(r.corpo instanceof Uint8Array ? r.corpo : new Uint8Array(await new Response(r.corpo).arrayBuffer()));
-  const motivo = r => { try { return JSON.parse(r.corpo).motivo; } catch (x) { return ''; } };
+  const corpo = r => { try { return JSON.parse(r.corpo) || {}; } catch (x) { return {}; } };
+  const motivo = r => corpo(r).motivo || '';
 
   /* ---------- 2 ---------- */
   const fuori = dispositivo();
@@ -184,7 +185,8 @@ async function prova() {
     if (x.testa['cache-control'] !== 'private, no-store') err('file: «' + f + '» deve dire «private, no-store»');
   }
   if ((await testo(await primo.file(''))) !== FILE_APP['index.html']) err('file: la cartella dell\'app vale la sua pagina');
-  if ((await primo.file('non-esiste.js')).stato !== 404) err('file: un file che non c\'è dà 404');
+  r = await primo.file('non-esiste.js');
+  if (r.stato !== 404 || corpo(r).motivo !== 'manca' || corpo(r).che !== 'file') err('file: un file che non c\'è dà 404 e dice che manca il file: ' + r.stato + ' ' + r.corpo);
   /* i percorsi storti: mai all'archiviazione */
   dep.conto.prese = 0; dep.conto.presi = [];
   for (const f of ['../riservato/chiavi.json', '..%2Friservato%2Fchiavi.json', '%2e%2e/riservato/chiavi.json', 'lib/%2e%2e/%2e%2e/x', 'lib/..%5c..%5cx', '.segreto', 'lib/.nascosto/x.js', 'lib//app.js', 'a/b/c/d/e/f/g/h/i/j/k/l/m/n.js',
@@ -201,7 +203,7 @@ async function prova() {
   const chiedi = (p, percorso, extra) => p.ricevi(Object.assign({ metodo: 'GET', percorso, cookie: '', origine: '', destinazione: 'script', accetta: '*/*' }, extra || {}));
   if (await testo(await chiedi(pRami, '/prove/ramo-uno/redazione/ingresso/')) !== 'prove/ramo-uno/redazione/ingresso/index.html') err('radice: la pagina d\'ingresso di un ramo doveva uscire');
   for (const p of ['/', '/prove/', '/prove/ramo-uno/', '/prove/ramo-uno/pubblica/index.html', '/altro/index.html', '/prove/ramo-uno/redazione/../pubblica/index.html', '/prove/../altro/redazione/ingresso/index.html', '/prove/ramo%2Funo/redazione/ingresso/'])
-    if ((await chiedi(pRami, p)).stato !== 404) err('radice: «' + p + '» è fuori dall\'app e doveva dare 404');
+    { const x = await chiedi(pRami, p); if (x.stato !== 404 || corpo(x).motivo !== 'manca' || corpo(x).che !== 'indirizzo' || corpo(x).radice !== '/prove/*/redazione/') err('radice: «' + p + '» è fuori dall\'app: doveva dare 404, dire «indirizzo» e dove sta l\'app: ' + x.stato + ' ' + x.corpo); }
   r = await chiedi(pRami, '/prove/ramo-uno/redazione');
   if (r.stato !== 308 || r.testa.location !== '/prove/ramo-uno/redazione/') err('radice: senza la barra in fondo il portiere rimanda all\'indirizzo con la barra: ' + r.stato);
   r = await chiedi(pRami, '/prove/ramo-uno/redazione/', { destinazione: 'document' });
@@ -562,6 +564,13 @@ async function prova() {
   r = await aBunny('GET', BASE_M + 'ingresso/');
   if (r.stato !== 200 || r.testo !== FILE_APP['ingresso/index.html'] || r.testa.get('cache-control') !== 'private, no-store' || !/frame-ancestors 'none'/.test(r.testa.get('content-security-policy') || '') || r.testa.get('x-frame-options') !== 'DENY') err(qui + 'la pagina d\'ingresso esce con «private, no-store» e le intestazioni di sicurezza: ' + r.stato);
   if ((await aBunny('GET', '/prove/ramo-uno/pubblica/index.html')).stato !== 404) err(qui + 'il portiere consegna soltanto l\'app della redazione');
+  /* un indirizzo sbagliato si riconosce dalla risposta (22/12/2026): che cosa manca, dove sta l'app, versione e nodo; e
+     nulla di ciò che sta tra le variabili e i segreti */
+  for (const [percorso, che, tocca] of [['/', 'indirizzo', 0], ['/prove/ramo-uno/', 'indirizzo', 0], ['/prove/ramo-che-non-esiste/redazione/ingresso/', 'file', 1]]) {
+    r = await aBunny('GET', percorso, { dest: 'document' });
+    if (r.stato !== 404 || !r.corpo || r.corpo.motivo !== 'manca' || r.corpo.che !== che || r.corpo.radice !== AMB_P.RADICE_APP || r.corpo.versione !== v || !r.corpo.nodo || r.corpo.nodo.sigla !== 'DE' || r.richieste !== tocca) err(qui + '«' + percorso + '» deve dire che manca (' + che + '), la radice, la versione e il nodo: ' + r.stato + ' ' + r.testo.slice(0, 240));
+    for (const k of ['SPAZIO_APP', 'CHIAVE_SPAZIO_APP', 'SPAZIO_RISERVATO', 'CHIAVE_SPAZIO_RISERVATO', 'SEGRETO_SESSIONI', 'CODICE_PRIMO_AVVIO', 'CARTELLA_PORTIERE']) if (r.testo.includes(A[k])) err(qui + '«' + percorso + '»: la risposta non deve contenere il valore di ' + k);
+  }
   /* un dispositivo vero davanti al file montato */
   const dm = { cookie: '' };
   dm.c = I.crea({ deposito: depositoChiavi(), porta: ORIGINE + BASE_M + 'ingresso/porta', origine: ORIGINE, ora, fetch: async (u, o) => {

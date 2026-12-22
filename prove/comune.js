@@ -160,16 +160,19 @@ function magazzinoFinto(amb = {}, opzioni = {}) {
   return M;
 }
 /* opzioni.orologio: una funzione che dà l'ora in millisecondi; lo sportello montato la vede come il suo orologio.
-   opzioni.senzaPause: le pause prima di ritentare una richiesta respinta (sportelli/deposito-bunny.js) non si aspettano. */
+   opzioni.senzaPause: le pause prima di ritentare una richiesta respinta (sportelli/deposito-bunny.js) non si aspettano.
+   opzioni.console: i registri dello script al posto di quelli della prova (prove/chi-scrive.js li spia).
+   opzioni.cambia: una funzione che riceve il codice montato e lo restituisce cambiato, per mettere apposta un guasto. */
 async function sportelloMontato(quale, magazzino, opzioni = {}) {
   const vm = require('vm');
   const { montaSportello } = await import('../strumenti/monta-sportello.mjs');
   let gestore = null;
-  const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: magazzino.amb }, fetch: magazzino.archiviazione, Response, Request, Headers, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console, setTimeout };
+  const mondo = { BunnySDK: { net: { http: { serve: f => { gestore = f; } } } }, process: { env: magazzino.amb }, fetch: magazzino.archiviazione, Response, Request, Headers, crypto: globalThis.crypto, TextEncoder, TextDecoder, atob, btoa, URL, Intl, console: opzioni.console || console, setTimeout };
   mondo.self = mondo;
   if (opzioni.senzaPause) mondo.setTimeout = f => setTimeout(f, 0);
   if (opzioni.orologio) { const o = opzioni.orologio; mondo.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(o()); } static now() { return o(); } }; }
-  vm.runInNewContext(involucroInFrancoforte(montaSportello(quale)), mondo);
+  const codice = involucroInFrancoforte(montaSportello(quale));
+  vm.runInNewContext(opzioni.cambia ? opzioni.cambia(codice) : codice, mondo);
   if (typeof gestore !== 'function') throw new Error('lo sportello montato «' + quale + '» non consegna a Bunny la funzione che riceve le richieste');
   /* una richiesta alla volta: così le richieste al magazzino contate sono quelle di questa richiesta */
   let coda = Promise.resolve();
