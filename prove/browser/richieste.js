@@ -32,8 +32,10 @@ async function prova() {
   await archivio(ctx, PUBBLICI);
   /* L'orologio della pagina sta fermo a metà giornata (11:00 UTC, cioè mezzogiorno o l'una in Italia). «Stasera» resta
      così davanti a sé a qualunque ora giri la prova: senza, tra le 23:30 e mezzanotte l'evento era già finito, l'elenco
-     non lo mostrava e la prova si fermava al primo tocco (successo il 13/12/2026 alle 23:42). I timer scorrono come sempre. */
-  await ctx.clock.setFixedTime(new Date(giorno(0) + 'T11:00:00Z'));
+     non lo mostrava e la prova si fermava al primo tocco (successo il 13/12/2026 alle 23:42 e, sul secondo telefono finto
+     che era rimasto con l'ora vera, il 22/12/2026 alle 23:33). Vale per tutti e due. I timer scorrono come sempre. */
+  const mezzogiorno = x => x.clock.setFixedTime(new Date(giorno(0) + 'T11:00:00Z'));
+  await mezzogiorno(ctx);
   const esterne = [], locali = new Set(), senzaNoref = [];
   ctx.on('request', r => {
     const u = new URL(r.url());
@@ -89,7 +91,7 @@ async function prova() {
     // Android: «Apri nelle mappe del telefono» con un collegamento geo: che porta solo le coordinate.
     const A = await apri(pw, MEMORIA, { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
     try {
-      await archivio(A.ctx, PUBBLICI);
+      await archivio(A.ctx, PUBBLICI); await mezzogiorno(A.ctx);
       const pa = await A.ctx.newPage(); await pa.goto(s.url + 'index.html'); await pa.waitForSelector('[data-az="elenco"]'); await eventiCaricati(pa); await pausa(400);
       await pa.click('[data-az="elenco"]'); await pausa(400); await pa.locator('#foglio-slot [data-ev="' + ID_EV + '"]').first().click(); await pausa(500);
       const geo = await pa.locator('#foglio-slot a[href^="geo:"]').evaluateAll(a => a.map(x => x.getAttribute('href')));
