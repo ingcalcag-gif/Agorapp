@@ -225,8 +225,8 @@ function civiciMappa(){
    con l'app aperta dal repository (githack, prove automatiche), si legge sempre l'archivio di prova in prova/archivio/,
    con soli eventi inventati (sorgenti/moduli/banco.js). Quando la mappa resta ferma per mezzo secondo e la zona inquadrata sta
    dentro il quadrante del centro e gli otto intorno, si caricano quei nove quadranti; da più lontano si vedono soltanto
-   i numeri per regione, con l'invito ad avvicinarsi. All'apertura e al ritorno nell'app dopo più di trenta minuti si
-   controlla se l'archivio è cambiato. Nessuna richiesta porta con sé identificativi, cookie o credenziali. */
+   i numeri per regione, con l'invito ad avvicinarsi. All'apertura, al ritorno nell'app dopo più di trenta minuti e, con
+   l'app sempre in vista, ogni trenta minuti si controlla se l'archivio è cambiato. Nessuna richiesta porta con sé identificativi, cookie o credenziali. */
 const ARCHIVIO_DOVE = (() => {
   if(BANCO) return BANCO + 'prova/archivio/';
   const u = indirizzoVero('eventi');
@@ -268,11 +268,27 @@ const nuovoArchivio = s => { ARCHIVIO_FINTO = s.finto;
 function avviaArchivio(){
   if(!ARCHIVIO_DOVE || !MODULI.archivio || !FORMATO || !QUAD || !window.fetch) return;
   sorgenteArchivio().then(nuovoArchivio).then(dopoControllo).then(() => controllaNascosti());
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState!=='visible' || !ARCHIVIO) return;
-    ARCHIVIO.forseControlla().then(c => { if(c) dopoControllo(); });
-    if(Date.now() - NASC.ultimo > MODULI.archivio.TRENTA_MINUTI) controllaNascosti(); });
+  document.addEventListener('visibilitychange', () => novitaSeServe(true));
 }
-function dopoControllo(){ pulisciCalendarioArchivio(); ricostruisci(); aggiornaZona(true); }
+/* Le novità dopo più di trenta minuti: al ritorno nell'app e, dal 22/12/2026, anche mentre l'app resta sempre in vista (un
+   computer, un telefono appoggiato sul tavolo), dal giro di ogni minuto (app6.js). Prima chi non usciva mai dall'app non
+   le chiedeva mai, e un evento ritirato gli restava sullo schermo. Se la richiesta non riesce (senza rete), il giro
+   riprova dopo cinque minuti; chi torna nell'app non aspetta. Con l'app non in vista non parte nessuna richiesta. */
+let novitaTentate = 0;
+function novitaSeServe(ritorno){
+  if(document.visibilityState!=='visible' || !ARCHIVIO) return;
+  const adesso = Date.now(), serve = t => adesso - t > MODULI.archivio.TRENTA_MINUTI, eventi = serve(ARCHIVIO.ultimoControllo()), nascosti = serve(NASC.ultimo);
+  if((!eventi && !nascosti) || (!ritorno && adesso - novitaTentate < 5*6e4)) return;
+  novitaTentate = adesso;
+  if(eventi) ARCHIVIO.forseControlla().then(c => { if(c) dopoControllo(); });
+  if(nascosti) controllaNascosti();
+}
+/* Dopo un controllo: se l'evento della scheda aperta non c'è più (ritirato o sospeso), la scheda si chiude. */
+function dopoControllo(){
+  pulisciCalendarioArchivio(); ricostruisci();
+  const via = st.foglio==='scheda' && st.sel && !byId(st.sel); if(via){ st.sel = null; st.foglio = null; }
+  aggiornaZona(true); if(via) disegnaFoglio();
+}
 /* Sul collegamento di prova, dopo una pubblicazione (o lo svuotamento) dello sportello di prova: la pagina rilegge da sé
    l'archivio giusto, quello finto o quello del repository, senza ricaricarla. Serve all'app della redazione, che fino al
    blocco 10 restava sull'archivio con cui si era aperta (riscontro di Lorenzo del 26/11/2026: un evento nascosto appena
@@ -296,7 +312,7 @@ function pulisciCalendarioArchivio(){
    nell'archivio degli eventi, sotto nascosti/ (sul collegamento di prova, nell'archivio dello sportello di prova
    quando c'è). La richiesta non porta cookie né credenziali; il suo nome è l'impronta, non la password, che non lascia
    mai il telefono. Evento e password restano nella voce dl_nascosti (app1.js) fino a tre ore dopo la fine.
-   Al controllo delle novità (all'apertura e al ritorno dopo trenta minuti) il telefono riguarda i file degli eventi
+   Al controllo delle novità (all'apertura e dopo trenta minuti: novitaSeServe) il telefono riguarda i file degli eventi
    sbloccati: se il file è cambiato (correzione, stessa password) l'evento si aggiorna; se non c'è più (sospeso o
    ritirato) l'evento non si mostra, ma resta fino a tre ore dopo la fine e ricompare se il file torna (decisione del
    25/11/2026). Un errore di rete non cambia nulla. */

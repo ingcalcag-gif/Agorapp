@@ -13,6 +13,7 @@
    - un evento finito da più di tre ore non compare, uno finito da meno sì (tra gli «appena finiti»);
    - gli Off-Grid restano quelli del telefono e un evento pubblico rimasto nella memoria del telefono non va sulla mappa;
    - al ritorno nell'app l'indice si ricontrolla solo dopo più di trenta minuti, e allora arriva l'evento nuovo;
+   - con l'app sempre in vista si ricontrolla da sé dopo trenta minuti, e un evento ritirato sparisce con la sua scheda;
    - senza mappa (il telefono non riesce a disegnarla) l'elenco mostra comunque gli eventi della città scelta. */
 'use strict';
 const { esito, eseguiDaSola } = require('../comune.js');
@@ -117,6 +118,7 @@ async function prova() {
   const vecchio = { id: 'prova-pubblico-locale', title: 'Pubblico rimasto nel telefono', category: 'musica', datetime: giorno(1) + 'T18:00', end: giorno(1) + 'T20:00', lat: 45.0705, lng: 7.687, address: 'Via Inventata 2', hidden: false, offgrid: false };
   const B = await apri(pw, { dl_guida: '1', dl_strati: TUTTI, dl_eventi: [og, vecchio] });
   await B.ctx.addInitScript(spia);
+  await B.ctx.addInitScript(() => { const vero = window.setInterval; window.setInterval = (f, t, ...x) => { if (t === 60000 && !window.__giro) window.__giro = f; return vero.call(window, f, t, ...x); }; });
   await archivio(B.ctx, [torino, roma, milano, finito2], [finito4]);
   const chiesti = [];
   B.ctx.on('request', r => { if (r.url().includes(ZONA_ARCHIVIO)) chiesti.push(r.url().split(ZONA_ARCHIVIO)[1]); });
@@ -162,6 +164,39 @@ async function prova() {
     if (!chiesti.slice(n1).some(u => u === 'indice.json')) e.errori.push('al ritorno dopo più di trenta minuti l\'indice non si ricontrolla');
     const nomi = await p.evaluate(() => window.AGR.archivio().pubblici);
     if (nomi < 4) e.errori.push('dopo il controllo delle novità l\'evento nuovo di Milano non è arrivato');
+
+    // L'app resta sempre in vista (22/12/2026): il giro di ogni minuto chiede le novità dopo trenta minuti, senza che la
+    // persona esca e rientri. L'evento della scheda aperta viene ritirato: la scheda si chiude.
+    const giro = () => p.evaluate(() => window.__giro()), avanti = min => p.evaluate(m => { const vero = Date.now; Date.now = () => vero() + m * 6e4; }, min);
+    const vista = v => p.evaluate(x => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x }); }, v);
+    const indici = da => chiesti.slice(da).filter(u => u === 'indice.json').length;
+    const rifai = async lista => { await B.ctx.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {}); await B.ctx.route(r => !/^https?:\/\/127\.0\.0\.1(:\d+)?\//.test(r.href), r => r.abort()); if (lista) await archivio(B.ctx, lista); };
+    if (!(await p.evaluate(() => typeof window.__giro === 'function'))) e.errori.push('il giro di ogni minuto dell\'app non si trova più: la prova va aggiornata');
+    else {
+      await p.click('[data-az="elenco"]'); await pausa(400);
+      await p.locator(`#foglio-slot [data-ev="${nuovo.id}"]`).first().click(); await pausa(700);
+      const aperta = () => p.locator('#foglio-slot').textContent().then(t => /Evento nuovo a Milano/.test(t || ''));
+      if (!(await aperta())) e.errori.push('la scheda dell\'evento nuovo di Milano non si apre');
+      await rifai([torino, roma, milano, finito2]);
+      let n = chiesti.length; await giro(); await pausa(600);
+      if (indici(n)) e.errori.push('app sempre in vista: l\'indice si richiede prima dei trenta minuti');
+      await avanti(31); await vista('hidden'); await giro(); await pausa(600);
+      if (indici(n)) e.errori.push('app non in vista: il giro a tempo non deve chiedere nulla');
+      await vista('visible'); await rifai(null); await B.ctx.route(r => r.href.includes(ZONA_ARCHIVIO), r => r.abort());
+      n = chiesti.length; await giro(); await pausa(800);
+      if (indici(n) !== 1) e.errori.push('app sempre in vista: dopo trenta minuti il giro non chiede l\'indice (richieste: ' + indici(n) + ')');
+      if (!(await aperta())) e.errori.push('senza rete la scheda aperta non deve chiudersi');
+      await giro(); await pausa(600);
+      if (indici(n) !== 1) e.errori.push('senza rete il giro deve aspettare cinque minuti prima di riprovare (richieste: ' + indici(n) + ')');
+      await rifai([torino, roma, milano, finito2]); await avanti(6);
+      await giro(); await pausa(2000);
+      if (indici(n) !== 2) e.errori.push('dopo cinque minuti il giro non riprova');
+      if (await p.locator(`[data-ev="${nuovo.id}"]`).count()) e.errori.push('app sempre in vista: l\'evento ritirato è ancora sulla mappa o nell\'elenco');
+      if ((await aperta()) || (await p.evaluate(() => window.AGR.stato.foglio)) === 'scheda') e.errori.push('app sempre in vista: la scheda dell\'evento ritirato resta aperta');
+      // l'orologio della prova è andato avanti di più di un'ora: può essere uscito anche l'evento finito da due ore
+      if ((await p.evaluate(() => window.AGR.archivio().pubblici)) >= nomi) e.errori.push('app sempre in vista: l\'evento ritirato non esce dall\'elenco degli eventi');
+      e.note.push('app sempre in vista: novità dopo trenta minuti, nessuna richiesta a schermo spento, nuovo tentativo dopo cinque minuti senza rete, scheda dell\'evento ritirato chiusa');
+    }
   } finally { await B.browser.close(); }
 
   // ---------------- Senza mappa ----------------

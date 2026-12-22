@@ -1,8 +1,8 @@
 /* Lettura dell'archivio degli eventi nell'app pubblica (voce T-022 del piano di adeguamento; docs/formato-eventi.md).
 
    Libro mastro § 2.4, «La lettura degli eventi»: il telefono non scarica una città intera, ma l'indice e i quadranti
-   che servono; all'apertura e al ritorno nell'app dopo più di trenta minuti chiede se i quadranti che conserva sono
-   cambiati e riscarica solo quelli; nessuna richiesta porta con sé un identificativo dell'utente (niente cookie,
+   che servono; all'apertura e dopo più di trenta minuti (al ritorno nell'app, o con l'app sempre in vista) chiede se i
+   quadranti che conserva sono cambiati e riscarica solo quelli; nessuna richiesta porta con sé un identificativo dell'utente (niente cookie,
    credenziali, parametri). § 3.7: gli eventi delle zone consultate restano sul telefono finché sono futuri, per
    consultarli senza rete, e si aggiornano a ogni controllo delle novità. Qui si conservano nella memoria del browser
    per i file (Cache Storage), se c'è; altrimenti solo finché l'app resta aperta.
@@ -118,7 +118,7 @@
       })();
       return S.controllo;
     }
-    /* Al ritorno nell'app: il controllo solo se l'ultimo è di più di trenta minuti fa. */
+    /* Al ritorno nell'app e nel giro a tempo (novitaSeServe, app2.js): il controllo solo se l'ultimo è di più di trenta minuti fa. */
     const forseControlla = () => adesso() - S.ultimoControllo > TRENTA_MINUTI ? controllaNovita() : Promise.resolve(false);
 
     /* Carica i quadranti indicati che hanno eventi (dalla memoria se la versione è quella giusta, se no dalla rete).
