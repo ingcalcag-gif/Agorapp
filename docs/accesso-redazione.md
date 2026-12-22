@@ -129,6 +129,8 @@ Se manca qualcosa, o non ha la forma attesa, il portiere risponde a ogni indiriz
 
 A chi apre nel browser `…/ingresso/porta` il portiere dice chi è, la versione del file montato e il nodo: `{"esito":"rifiutato","motivo":"forma","sportello":"portiere","versione":"…","nodo":{…}}`.
 
+A un indirizzo sbagliato risponde `{"esito":"rifiutato","motivo":"manca","che":"…","radice":"…","versione":"…","nodo":{…}}` (dal 22/12/2026; prima diceva soltanto «manca», e sembrava un guasto). `che` vale `indirizzo` quando l'indirizzo sta fuori dall'app: `radice` dice dove l'app sta. Vale `file` quando l'indirizzo è giusto ma quel file non c'è, per esempio perché il ramo non è stato consegnato. La risposta non dice mai il nome degli spazi né la cartella del portiere.
+
 Sulla zona di consegna dello script, oltre a ciò che vale per gli sportelli (solo Europa e «European Union (EU) only», diari spenti, limiti, lucchetto obbligatorio):
 
 - **una regola «Override Cache Time: 0» su tutti gli indirizzi.** Uno script «standalone» gira soltanto quando la zona non ha già la risposta in memoria: un file tenuto in memoria dalla zona uscirebbe senza passare dal portiere. Il portiere risponde sempre `Cache-Control: private, no-store`; la regola è la seconda sicura;
@@ -141,6 +143,7 @@ Lo spazio dell'app della redazione non deve avere altre zone di consegna. Per le
 
 | Che cosa succede | Che cosa fare, dal pannello di Bunny |
 | --- | --- |
+| Risponde «manca» | Non è un guasto: l'indirizzo è incompleto o il ramo non c'è. Guardare `che` e `radice` nella risposta |
 | Risponde «configurazione» | Rimettere la variabile o il segreto che nomina |
 | Risponde «deposito» con 401 o 403 | La password di uno spazio (o il suo nome) non è giusta: rimetterla |
 | Risponde «illeggibile» | Il file `dispositivi.json` è rovinato. Il portiere non lo sovrascrive. Si scarica per conservarlo, si cancella, e si rientra con il codice di primo avvio; i dispositivi chiedono un invito nuovo |
@@ -153,4 +156,6 @@ Lo spazio dell'app della redazione non deve avere altre zone di consegna. Per le
 
 Verificato sulla documentazione di Bunny letta il 16/12/2026: i limiti degli script (30 secondi di calcolo, 128 MB, 50 richieste verso l'esterno per ogni richiesta ricevuta); gli script «standalone» fanno da origine della loro zona e girano quando la zona non ha la risposta in memoria.
 
-Da verificare sul portiere di prova, perché la documentazione non lo dice: che lo script riceva l'intestazione `Cookie` e possa rispondere con `Set-Cookie` (la pagina d'ingresso lo dice da sé se il lasciapassare non torna indietro); che la regola della memoria a zero valga per le risposte dello script; se i limiti della zona agiscono prima dello script.
+Verificato sul portiere di prova il 22/12/2026: lo script riceve l'intestazione `Cookie` e può rispondere con `Set-Cookie` (il primo dispositivo e un telefono invitato sono entrati); la regola della memoria a zero vale per le risposte dello script (`cdn-cache: BYPASS`). Bunny riscrive però `Cache-Control` in `public, max-age=0`, anche se il portiere chiede `private, no-store`: al lancio si valuta una regola della zona (LM-167).
+
+Da verificare: se i limiti della zona agiscono prima dello script.

@@ -582,7 +582,11 @@ async function prova() {
   if (r.stato !== 200 || r.testo !== 'pbf' || r.testa.get('content-type') !== 'application/x-protobuf' || r.richieste > 2) err(qui + 'con il lasciapassare il primo file esce con due richieste all\'archiviazione al più (l\'elenco e il file): ' + r.stato + ' richieste ' + r.richieste);
   r = await aBunny('GET', BASE_M + 'app.js', { cookie: dm.cookie });
   if (r.stato !== 200 || r.testo !== FILE_APP['app.js'] || r.richieste !== 1) err(qui + 'i file seguenti escono con una sola richiesta all\'archiviazione: ' + r.stato + ' richieste ' + r.richieste);
-  if ((await aBunny('GET', BASE_M + 'app.js', { cookie: dm.cookie.slice(0, -1) + (dm.cookie.endsWith('A') ? 'B' : 'A') })).stato !== 403) err(qui + 'un lasciapassare falsificato deve essere respinto');
+  /* si cambia una lettera a metà del sigillo, non l'ultima: l'ultima lettera di 32 byte in base64 porta due bit che non
+     contano, e una volta su sedici cambiarla lasciava lo stesso sigillo (riscontro del 22/12/2026: la prova cadeva da
+     sola, il portiere faceva bene) */
+  { const n = dm.cookie.length - 20, falso = dm.cookie.slice(0, n) + (dm.cookie[n] === 'A' ? 'B' : 'A') + dm.cookie.slice(n + 1);
+    if ((await aBunny('GET', BASE_M + 'app.js', { cookie: falso })).stato !== 403) err(qui + 'un lasciapassare falsificato deve essere respinto'); }
   if ((await dm.c.entra()).esito !== 'dentro') err(qui + 'il dispositivo deve rientrare da solo con la tessera');
   if (!mag.file.has('/' + A.SPAZIO_RISERVATO + '/portiere-prove/dispositivi.json') || mag.file.has('/' + A.SPAZIO_RISERVATO + '/portiere/dispositivi.json')) err(qui + 'l\'elenco sta nella cartella indicata da CARTELLA_PORTIERE');
   const packM = await D1.forma({ operazione: 'dispositivi' });

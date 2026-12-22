@@ -60,7 +60,7 @@ I nomi sono quelli del fattorino: «spazio» è lo spazio di archiviazione di Bu
 | `ORIGINE_APP` | variabile | L'indirizzo da cui si apre l'app pubblica, senza barra finale | | sì | |
 | `SERVER_SPAZIO` | variabile, facoltativa | Il server dell'archiviazione; senza, Francoforte (`storage.bunnycdn.com`) | | | |
 
-Fino al lancio le due app si aprono soltanto dalle copie di prova, quindi `ORIGINE_REDAZIONE` e `ORIGINE_APP` valgono `https://prove.particity.it`; dal lancio `https://redazione.particity.it` e `https://particity.it`.
+Fino al lancio le due app si aprono soltanto dalle copie di prova: `ORIGINE_APP` vale `https://prove.particity.it` e, dopo l'allacciamento del portiere (giorno 5), `ORIGINE_REDAZIONE` vale `https://redazione-prove.particity.it` (prima `https://prove.particity.it`); dal lancio `https://redazione.particity.it` e `https://particity.it`.
 
 Se manca una variabile o un segreto, lo sportello non tocca l'archiviazione e risponde, anche a chi apre il suo indirizzo dal browser:
 
@@ -124,7 +124,7 @@ Lo controlla `prove/viaggi.js`, con un magazzino finto che respinge la cinquantu
 
 ## Che cosa lo script legge di chi scrive
 
-Nulla. Di `request.bunny` (dall'8/12/2026 porta Paese, regione, indirizzo IP, impronta TLS e nodo d'ingresso) lo script legge soltanto il nodo d'ingresso (`pop`), per dirlo a chi controlla dal browser. Non scrive nei registri dello script (nessun `console`). Lo controlla `prove/sportelli-montati.js`.
+Nulla. Di `request.bunny` (dall'8/12/2026 porta Paese, regione, indirizzo IP, impronta TLS e nodo d'ingresso) lo script legge soltanto il nodo d'ingresso (`pop`), per dirlo a chi controlla dal browser. Non scrive nei registri dello script (nessun `console`). Lo controllano `prove/sportelli-montati.js`, che cerca nel codice, e dal 22/12/2026 `prove/chi-scrive.js`, che fa girare i quattro file con una spia: di `request.bunny` leggono soltanto `pop`; delle intestazioni gli sportelli degli eventi e dell'archivio nessuna, quello delle segnalazioni `origin`, il portiere `cookie`, `origin`, `sec-fetch-dest`, `accept` e `content-length`. Una lettura in più va decisa e scritta nell'elenco della prova.
 
 ## Verificato e da verificare
 

@@ -1,0 +1,46 @@
+# Controlli delle porte chiuse (voce T-067 del piano di adeguamento; libro mastro, §§ 2.4 e 3.11; documento:
+# docs/porte-chiuse.md).
+#
+# SCRITTO E SPENTO. Fa partire strumenti/controlla-porte.mjs, che dall'esterno e senza nessuna chiave controlla che lo
+# spazio riservato non si raggiunga, che nessuna zona mostri l'elenco dei suoi file, che gli sportelli e il portiere
+# respingano chi non conoscono e che l'app della redazione esca soltanto dal portiere.
+#
+# Le prove automatiche (prove.yml) non contattano mai i servizi veri (decisione dell'11/12/2026). Questo lavoro sì, e
+# per questo sta a parte e parte soltanto se valgono tutte e tre le condizioni:
+# - la variabile CONTROLLA_PORTE vale «si» (la mette Lorenzo su GitHub; senza, il lavoro è spento);
+# - un invio cambia il FOGLIO D'ORDINE, strumenti/porte-ordine.json, sul ramo che il foglio nomina, con un numero
+#   maggiore di zero;
+# - il ramo non è main: dal lancio su Bunny ci sono dati veri, e questo lavoro non serve più.
+# Nessun segreto: chi controlla le porte non deve avere le chiavi. Non scrive e non cancella nulla.
+name: Porte
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['strumenti/porte-ordine.json']
+permissions:
+  contents: read
+concurrency: porte
+jobs:
+  porte:
+    if: vars.CONTROLLA_PORTE == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # I valori di GitHub entrano come variabili d'ambiente, mai scritti nel comando.
+      - name: Controlli, se il foglio li ordina
+        env:
+          PRIMA: ${{ github.event.before }}
+          RAMO: ${{ github.ref_name }}
+        run: |
+          CAMBIATO=no
+          if echo "$PRIMA" | grep -qE '^[0-9a-f]{40}$' && ! echo "$PRIMA" | grep -qE '^0+$'; then
+            if git fetch --quiet --no-tags --depth=1 origin "$PRIMA" 2>/dev/null; then
+              git diff --quiet "$PRIMA" HEAD -- strumenti/porte-ordine.json || CAMBIATO=si
+            fi
+          fi
+          node strumenti/controlla-porte.mjs --davvero --foglio=strumenti/porte-ordine.json --ramo="$RAMO" --cambiato="$CAMBIATO"

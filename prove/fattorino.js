@@ -7,7 +7,7 @@
    2. Il fattorino dell'app (pubblica.yml): scritto e spento; tre segreti, uno per spazio, ciascuno in un passo solo e
       un passo ha un segreto solo; i segreti delle due app soltanto nei passi di main, quello delle prove soltanto in
       quello degli altri rami; nessun segreto a livello del lavoro; non conosce gli spazi di eventi, mappa e archivio.
-      Gli altri lavori: prove.yml non ha segreti; mappa.yml ha soltanto il suo.
+      Gli altri lavori: prove.yml e porte.yml non hanno segreti; mappa.yml ha soltanto il suo.
    3. La consegna (strumenti/consegna-bunny.mjs) con un'archiviazione finta che risponde come quella di Bunny
       (nessuna rete): spazio vuoto e contrassegno; file a scadenza breve per ultimi; niente ricarichi inutili; file e
       cartelle tolti dal montaggio tolti anche dallo spazio; spazio di un altro (senza contrassegno o con un altro
@@ -77,7 +77,7 @@ async function prova() {
 
   /* 1 */
   const lavori = fs.existsSync(CARTELLA) ? fs.readdirSync(CARTELLA).filter(x => /\.ya?ml$/.test(x)).sort() : [];
-  if (lavori.join() !== 'mappa.yml,prove.yml,pubblica.yml') err('i lavori di GitHub Actions sono mappa.yml, prove.yml e pubblica.yml: un lavoro nuovo va aggiunto a questa prova (' + lavori.join(', ') + ')');
+  if (lavori.join() !== 'mappa.yml,porte.yml,prove.yml,pubblica.yml') err('i lavori di GitHub Actions sono mappa.yml, porte.yml, prove.yml e pubblica.yml: un lavoro nuovo va aggiunto a questa prova (' + lavori.join(', ') + ')');
   if (fs.existsSync(path.join(RADICE, '.github', 'actions'))) err('.github/actions: gli strumenti scritti nel repository non sono previsti; aggiorna questa prova prima di aggiungerne');
   let usi = 0;
   const y = {};
@@ -95,7 +95,7 @@ async function prova() {
   const impronte = {};
   for (const f of lavori) for (const m of y[f].matchAll(/uses: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})/g)) (impronte[m[1]] = impronte[m[1]] || new Set()).add(m[2]);
   for (const [k, v] of Object.entries(impronte)) if (v.size > 1) err(`${k} ha impronte diverse nei lavori: una sola versione per tutti`);
-  if (usi < 6) err('attesi almeno sei «uses:» nei tre lavori: la prova non li sta più leggendo');
+  if (usi < 6) err('attesi almeno sei «uses:» nei lavori: la prova non li sta più leggendo');
   /* la prova riconosce davvero un'etichetta */
   for (const cattiva of ['      - uses: actions/checkout@v4', '      - uses: actions/checkout@main', '        uses: actions/upload-artifact@cf430e0 # v7.0.2', '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', '      - uses: docker://alpine:3']) {
     if (/^\s*(?:- )?uses: ([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$/.test(cattiva)) err('la regola delle impronte accetta «' + cattiva.trim() + '»');
@@ -137,6 +137,7 @@ async function prova() {
   if (!/^permissions:\n {2}contents: read$/m.test(pub)) err('pubblica.yml: il lavoro può soltanto leggere il repository');
   if (/pull_request/.test(pub.replace(/^\s*#.*$/gm, ''))) err('pubblica.yml: il fattorino non parte dalle richieste di unione');
   if (segretiDi(y['prove.yml'] || '').length) err('prove.yml: le prove non ricevono segreti');
+  if (segretiDi(y['porte.yml'] || '').length) err('porte.yml: chi controlla le porte non riceve segreti');
   if (segretiDi(y['mappa.yml'] || '').join() !== 'secrets.BUNNY_CHIAVE_MAPPA') err('mappa.yml: l\'unico segreto è la chiave dello spazio della mappa');
   for (const f of lavori) if (!/^permissions:\n {2}contents: read$/m.test(y[f])) err(f + ': permessi di sola lettura sul repository');
 
