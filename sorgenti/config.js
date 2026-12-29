@@ -65,11 +65,13 @@ module.exports = {
   ],
 
   // Il modulo «Segnala» (T-050, T-051; § 7.5, misura 3). sportello: false = la segnalazione parte con il messaggio di
-  // posta già compilato verso la casella per gli utenti (soluzione ponte, anche al lancio); true = parte, chiusa, per lo
-  // sportello delle segnalazioni (indirizzi.sportello_segnalazioni). Si accende con T-071, dopo l'allacciamento (T-065).
+  // posta già compilato verso la casella per gli utenti (la soluzione ponte, usata fino al 29/12/2026); true = parte,
+  // chiusa, per lo sportello delle segnalazioni (indirizzi.sportello_segnalazioni). Acceso il 29/12/2026 (T-071, giorno 7
+  // della Fase 2), dopo l'allacciamento (T-065). Se lo sportello rifiuta, per esempio perché il limite è raggiunto, o
+  // non risponde, il modulo propone la posta. Per tornare alla posta basta rimettere false e rimontare.
   // Sul banco di prova (l'app aperta dal repository) il modulo usa lo sportello di prova quando questo ha il lucchetto
   // (decisione del 26/11/2026), qualunque cosa dica questo interruttore.
-  segnalazioni: { sportello: false },
+  segnalazioni: { sportello: true },
 
   // Strumenti che aspettano una decisione prima dell'uso. false = spento con lo sportello vero (con lo sportello di prova,
   // cioè sul banco di prova, funziona sugli eventi inventati). esporta_assistenza: «Esporta per assistenza» (T-049; § 2.6), si accende soltanto

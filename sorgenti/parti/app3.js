@@ -266,15 +266,19 @@ function fScheda(e){
    Due modi d'invio (decisioni del 26/11/2026). Con lo sportello il telefono chiede il lucchetto e il piccolo compito,
    chiude la segnalazione nella busta, risolve il compito e la deposita (sorgenti/moduli/segnalazione.js,
    sportelli/segnalazioni.js). Con la posta (il ponte) il modulo prepara il messaggio già compilato verso la casella per
-   gli utenti, e lo manda la persona dalla sua app di posta. Fuori dal banco di prova si usa la posta finché
-   segnalazioni.sportello non si accende (T-071); sul banco di prova (l'app aperta dal repository) lo sportello di
-   prova, quando ha il lucchetto, altrimenti la posta.
+   gli utenti, e lo manda la persona dalla sua app di posta. Fuori dal banco di prova decide segnalazioni.sportello
+   nella configurazione (acceso dal 29/12/2026, T-071: prima si usava la posta); sul banco di prova (l'app aperta dal
+   repository) lo sportello di prova, quando ha il lucchetto, altrimenti la posta.
    Se lo sportello rifiuta o non risponde, il modulo propone la posta.
    Nulla resta sul telefono (regola 4): il modulo vive soltanto in st.segn, nella pagina aperta; chiudi() lo toglie, e dopo
    l'invio restano solo evento e titolo per il messaggio di conferma. Nessun identificativo del telefono, nessuna
    memoria scritta, i campi senza completamento automatico. La richiesta allo sportello non porta cookie né referrer. */
 const MOTIVI_SEGN = {dati:'Dati dell’evento errati', annullato:'Annullato o rinviato', nome:'Nome o altro dato personale da togliere', illecito:'Contenuto che ritieni illecito', altro:'Altro'};
 const BUONA_FEDE = 'Confermo di ritenere in buona fede che le informazioni e le affermazioni di questa segnalazione siano esatte e complete.';
+/* sotto nome ed email, soltanto con il motivo «Contenuto che ritieni illecito» e con lo sportello: nome ed email restano
+   facoltativi, ma si chiedono con più forza, anche per avere chiarimenti (decisione del 22/12/2026; testo approvato il
+   25/12/2026). Negli altri casi resta la frase di prima. */
+const RECAPITO_ILLECITO = 'Ti chiediamo nome ed email per capire meglio e dirti com’è andata. Se preferisci non lasciarli, controlliamo lo stesso.';
 const casellaUtenti = () => String((CFG.caselle||{}).contatto || '');
 const segnVero = () => indirizzoVero('sportello_segnalazioni');
 let segnProva = null;
@@ -344,9 +348,9 @@ function fSegnala(){
     ${s.motivo==='illecito' ? `<label class="segn-scelta segn-buona"><input type="checkbox" data-segn-scelta="buona"${s.buona?' checked':''}${lavoro?' disabled':''}><span>${tr(BUONA_FEDE)}</span></label>` : ''}
     <div class="stack-s"><label class="etich" for="s-desc">${tr('Descrizione')}</label><div class="campo${err.desc?' errore':''}"><textarea id="s-desc" data-segn="desc" maxlength="${MODULI.segnalazione.MAX_DESCRIZIONE}" autocomplete="off" aria-describedby="s-desc-aiuto${err.desc?' s-err-desc':''}"${lavoro?' disabled':''}>${esc(s.desc)}</textarea></div>
       <span class="meta" id="s-desc-aiuto">${tr('Scrivi che cosa non va. Non inserire dati di altre persone che non servono. Puoi scrivere anche se hai difficoltà a usare l’app.')}</span>${err.desc?`<span class="err" id="s-err-desc">${tr('Scrivi una descrizione.')}</span>`:''}</div>
-    ${sportello ? `<div class="stack-s"><label class="etich" for="s-email">${tr('Email (facoltativa)')}</label><div class="campo${err.email?' errore':''}"><input id="s-email" type="email" inputmode="email" autocomplete="off" data-segn="email" maxlength="${MODULI.segnalazione.MAX_EMAIL}" value="${esc(s.email)}"${err.email?' aria-describedby="s-err-email"':''}${lavoro?' disabled':''}></div>${err.email?`<span class="err" id="s-err-email">${tr('Controlla l’indirizzo email.')}</span>`:''}</div>` : ''}
-    <div class="stack-s"><label class="etich" for="s-nome">${tr('Nome (facoltativo)')}</label><div class="campo"><input id="s-nome" autocomplete="off" data-segn="nome" maxlength="${MODULI.segnalazione.MAX_NOME}" value="${esc(s.nome)}"${lavoro?' disabled':''}></div>
-      <span class="meta">${sportello ? tr('Servono solo per mandarti la conferma e l’esito.') : tr('La conferma e l’esito arriveranno all’indirizzo da cui invii il messaggio.')}</span></div>
+    ${sportello ? `<div class="stack-s"><label class="etich" for="s-email">${tr('Email (facoltativa)')}</label><div class="campo${err.email?' errore':''}"><input id="s-email" type="email" inputmode="email" autocomplete="off" data-segn="email" maxlength="${MODULI.segnalazione.MAX_EMAIL}" value="${esc(s.email)}" aria-describedby="s-recapito-aiuto${err.email?' s-err-email':''}"${lavoro?' disabled':''}></div>${err.email?`<span class="err" id="s-err-email">${tr('Controlla l’indirizzo email.')}</span>`:''}</div>` : ''}
+    <div class="stack-s"><label class="etich" for="s-nome">${tr('Nome (facoltativo)')}</label><div class="campo"><input id="s-nome" autocomplete="off" data-segn="nome" maxlength="${MODULI.segnalazione.MAX_NOME}" value="${esc(s.nome)}" aria-describedby="s-recapito-aiuto"${lavoro?' disabled':''}></div>
+      <span class="meta" id="s-recapito-aiuto">${sportello ? (s.motivo==='illecito' ? tr(RECAPITO_ILLECITO) : tr('Servono solo per mandarti la conferma e l’esito.')) : tr('La conferma e l’esito arriveranno all’indirizzo da cui invii il messaggio.')}</span></div>
     ${s.fase==='troppe' ? `<p class="err" role="alert">${tr('In questo momento arrivano troppe segnalazioni. Riprova più tardi, oppure mandala per posta.')}</p>` : ''}
     ${s.fase==='errore' ? `<p class="err" role="alert">${tr('Non riesco a inviare la segnalazione. Controlla la connessione e riprova, oppure mandala per posta.')}</p>` : ''}
     <p class="meta">${esc(tr('Puoi scrivere anche a {casella}.',{casella:'\u0001'})).split('\u0001').join(casella)} <button class="link" data-legale="informativa">${tr('Informativa sulla privacy')}</button></p>

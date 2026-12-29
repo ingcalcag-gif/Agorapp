@@ -23,7 +23,7 @@ window.AGR_CONFIG = {
   "https://www.garanteprivacy.it"
  ],
  "segnalazioni": {
-  "sportello": false
+  "sportello": true
  },
  "testi": {
   "informativa": null,

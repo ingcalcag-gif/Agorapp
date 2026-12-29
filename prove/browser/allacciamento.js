@@ -20,6 +20,12 @@
       dell'archivio, l'evento il codice F dallo sportello degli eventi; nel magazzino ci sono l'indice e un quadrante
       nello spazio degli eventi, e l'elenco riservato, la copia datata e la busta del registro nello spazio riservato.
    5. L'app pubblica, aperta dallo stesso indirizzo, mostra l'evento, letto dalla zona degli eventi e non da cose finte.
+   5-bis. La segnalazione come avviene davvero (29/12/2026, voce T-071: nella configurazione segnalazioni.sportello è
+      acceso). Nell'app pubblica il modulo «Segnala» dell'evento offre «Invia la segnalazione» e non la posta; sotto
+      nome ed email c'è la frase di sempre, e con il motivo «Contenuto che ritieni illecito» la frase nuova; nome ed
+      email restano facoltativi. La busta arriva nello spazio riservato e non si legge; l'app della redazione la
+      ritira, la apre e la mostra. Con venti arrivi nell'ultima ora lo sportello risponde «troppe»: il modulo lo dice,
+      tiene ciò che si è scritto e propone la posta, e nello spazio riservato non entra nulla.
    6. La sistemazione a passi, come la vede la Redazione (15/12/2026: Bunny ammette 50 richieste all'archiviazione per
       ogni richiesta ricevuta, e lo sportello porta nei file pubblici a passi ciò che in una richiesta non ci sta).
       Nello spazio riservato compare un elenco con altri 70 eventi inventati in 70 quadranti, con il segno che i file
@@ -167,6 +173,61 @@ async function prova() {
     const titoli = await pp.evaluate(() => [...document.querySelectorAll('#foglio-slot [data-ev]')].map(x => x.textContent).join(' | '));
     if (!/Primo evento inventato/.test(titoli)) err('l\'elenco dell\'app pubblica non ha l\'evento pubblicato: «' + titoli.slice(0, 200) + '»');
 
+    /* 5-bis: la segnalazione, dal modulo dell'app pubblica allo sportello montato e all'app della redazione */
+    {
+      const DESC = 'Prova: segnalazione inventata per la prova dell’allacciamento.', DESC_LIMITE = 'Prova: la fonte dice che l’evento è rinviato.';
+      const FRASE_SOLITA = 'Servono solo per mandarti la conferma e l’esito.', FRASE_ILLECITO = 'Ti chiediamo nome ed email per capire meglio e dirti com’è andata. Se preferisci non lasciarli, controlliamo lo stesso.';
+      const toccaP = async (sel, dove) => { const l = pp.locator(sel).first(); try { await l.waitFor({ timeout: 15000 }); await l.click({ timeout: 15000 }); } catch (x) { err(`${dove}: non riesco a toccare ${sel}`); return false; } await pausa(300); return true; };
+      const aspettaP = async (re, dove) => { try { await pp.waitForFunction(r => new RegExp(r, 'i').test((document.querySelector('#foglio-slot') || {}).innerText || ''), re.source, { timeout: 25000 }); return true; }
+        catch (x) { err(dove + ': atteso «' + re.source + '», trovato «' + ((await pp.locator(F).innerText().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 300) + '»'); return false; } };
+      const motivo = v => toccaP(F + `label:has([data-segn-scelta="motivo"][value="${v}"])`, 'motivo ' + v);
+      const sottoIlNome = async () => ((await pp.locator(F + '#s-recapito-aiuto').innerText().catch(() => '')) || '').trim();
+      const arrivate = () => [...magazzino.file.keys()].filter(k => k.startsWith(riservato + 'segnalazioni/arrivate/'));
+      const apriSegnala = async () => {
+        await pp.goto(origine + RAMO + 'pubblica/index.html'); await pp.waitForSelector('[data-az="elenco"]');
+        if (!(await eventiCaricati(pp, 1))) { err('segnalazione: l\'app pubblica non ha l\'evento da segnalare'); return false; }
+        if (!(await toccaP('[data-az="elenco"]', 'elenco') && await toccaP(F + '[data-ev]', 'il primo evento') && await toccaP(F + '[data-az="segnala"]', '«Segnala»'))) return false;
+        try { await pp.waitForSelector(F + '[data-az="segnala-invia"]', { timeout: 15000 }); } catch (x) { err('fuori dal banco, con segnalazioni.sportello acceso, il modulo «Segnala» deve offrire «Invia la segnalazione»'); return false; }
+        return true;
+      };
+      if (!(config().segnalazioni || {}).sportello) err('nella configurazione segnalazioni.sportello deve essere acceso (T-071)');
+      if (await apriSegnala()) {
+        if (await pp.locator(F + '#s-posta').count()) err('con lo sportello che risponde il modulo non deve proporre la posta');
+        if (!(await pp.locator(F + '#s-email').count())) err('con lo sportello il modulo chiede anche l\'email, facoltativa');
+        await motivo('annullato');
+        if ((await sottoIlNome()) !== FRASE_SOLITA) err('sotto nome ed email, con un motivo qualunque, resta la frase di sempre: «' + (await sottoIlNome()) + '»');
+        await motivo('illecito');
+        if ((await sottoIlNome()) !== FRASE_ILLECITO) err('sotto nome ed email, con «Contenuto che ritieni illecito», va la frase nuova: «' + (await sottoIlNome()) + '»');
+        /* nome ed email restano facoltativi anche qui: la segnalazione parte senza */
+        await pp.fill('#s-desc', DESC);
+        await toccaP(F + '[data-az="segnala-invia"]', 'invia la segnalazione');
+        await aspettaP(/Segnalazione inviata\. Se hai lasciato un indirizzo email, riceverai una conferma\./, 'invio allo sportello vero');
+        const buste = arrivate();
+        if (buste.length !== 1) err('nello spazio riservato doveva arrivare una busta: ' + buste.length);
+        else if (/Prova: segnalazione|Primo evento inventato|illecito/.test(magazzino.file.get(buste[0]))) err('la busta nello spazio riservato non deve leggersi in chiaro');
+        /* la redazione la ritira e la apre */
+        if (await strumenti() && await tocca(F + '[data-az="segnalazioni"]', 'segnalazioni')) {
+          if (await aspetta(/Primo evento inventato[\s\S]*Contenuto ritenuto illecito/, 'redazione: elenco delle segnalazioni') && await tocca(F + '[data-az="sg-apri"]', 'apri la segnalazione'))
+            await aspetta(/Dichiarazione di buona fede\s*No[\s\S]*Prova: segnalazione inventata per la prova dell.allacciamento\.[\s\S]*Nessun recapito: niente conferma né esito da mandare\./, 'redazione: la segnalazione aperta');
+        }
+      }
+      /* il limite raggiunto: venti arrivi nell'ultima ora, scritti nel conto dello sportello */
+      magazzino.file.set(riservato + 'segnalazioni/conti.json', JSON.stringify({ arrivi: Array.from({ length: 20 }, (x, i) => Date.now() - (i + 1) * 1000) }));
+      if (await apriSegnala()) {
+        await motivo('annullato'); await pp.fill('#s-desc', DESC_LIMITE);
+        await toccaP(F + '[data-az="segnala-invia"]', 'invia con il limite raggiunto');
+        await aspettaP(/In questo momento arrivano troppe segnalazioni\. Riprova più tardi, oppure mandala per posta\./, 'limite raggiunto');
+        if (!(await pp.locator(F + '[data-az="segnala-invia"]').count())) err('limite raggiunto: «Invia la segnalazione» deve restare, per riprovare');
+        const href = (await pp.getAttribute(F + '#s-posta', 'href').catch(() => '')) || '';
+        if (!href.startsWith('mailto:' + encodeURIComponent((config().caselle || {}).contatto || '') + '?') || !decodeURIComponent(href).includes(DESC_LIMITE)) err('limite raggiunto: il modulo deve proporre la posta, con ciò che si è scritto: ' + href.slice(0, 160));
+        if ((await pp.inputValue('#s-desc').catch(() => '')) !== DESC_LIMITE) err('limite raggiunto: ciò che si è scritto deve restare nel modulo');
+        if (arrivate().length !== 1) err('limite raggiunto: lo sportello non deve depositare la busta rifiutata (buste: ' + arrivate().length + ')');
+        if (!viaggi.some(v => v.quale === 'segnalazioni' && v.stato === 429)) err('limite raggiunto: lo sportello doveva rispondere «troppe» (429)');
+      }
+      magazzino.file.delete(riservato + 'segnalazioni/conti.json');
+      e.note.push('segnalazione dal modulo allo sportello montato e alla redazione; limite raggiunto: «troppe», con la posta proposta');
+    }
+
     /* 6: la sistemazione a passi */
     {
       const lettere = n => { let x = ''; do { x = String.fromCharCode(97 + n % 26) + x; n = Math.floor(n / 26); } while (n); return x; };
@@ -237,7 +298,7 @@ async function prova() {
     if (fermate.length) err('il browser ha fermato richieste verso gli sportelli o la zona degli eventi: ' + [...new Set(fermate)].slice(0, 4).join(' · '));
     const troppi = viaggi.filter(v => v.richieste > TETTO || v.insieme > INSIEME);
     if (troppi.length) err('richieste che superano il tetto di Bunny (' + TETTO + ' al magazzino per richiesta, ' + INSIEME + ' insieme): ' + JSON.stringify(troppi.slice(0, 4)));
-    for (const quale of ['eventi', 'archivio']) if (!viaggi.some(v => v.quale === quale && v.metodo === 'POST' && v.stato === 200)) err('lo sportello «' + quale + '» non ha mai risposto 200 a un pacchetto: ' + JSON.stringify(viaggi.filter(v => v.quale === quale).slice(0, 4)));
+    for (const quale of ['eventi', 'archivio', 'segnalazioni']) if (!viaggi.some(v => v.quale === quale && v.metodo === 'POST' && v.stato === 200)) err('lo sportello «' + quale + '» non ha mai risposto 200 a un pacchetto: ' + JSON.stringify(viaggi.filter(v => v.quale === quale).slice(0, 4)));
     const massimo = quale => Math.max(0, ...viaggi.filter(v => v.quale === quale).map(v => v.richieste));
     e.note.push('richieste arrivate agli sportelli: ' + viaggi.length + ' (eventi ' + viaggi.filter(v => v.quale === 'eventi').length + ', archivio ' + viaggi.filter(v => v.quale === 'archivio').length + ', segnalazioni ' + viaggi.filter(v => v.quale === 'segnalazioni').length + ')');
     e.note.push('richieste al magazzino per una richiesta, al più: eventi ' + massimo('eventi') + ', archivio ' + massimo('archivio') + ', segnalazioni ' + massimo('segnalazioni') + ' (tetto di Bunny: ' + TETTO + ')');

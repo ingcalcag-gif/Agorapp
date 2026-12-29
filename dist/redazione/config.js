@@ -26,7 +26,7 @@ window.AGR_CONFIG = {
   "https://www.garanteprivacy.it"
  ],
  "segnalazioni": {
-  "sportello": false
+  "sportello": true
  },
  "funzioni": {
   "esporta_assistenza": false
