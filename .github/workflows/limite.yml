@@ -1,0 +1,47 @@
+# Prova del limite dello sportello delle segnalazioni (voce T-071 del piano di adeguamento; libro mastro, § 7.5,
+# misura 3; documento: docs/segnalazioni.md, «La prova del limite»).
+#
+# SCRITTO E SPENTO. Fa partire strumenti/prova-limite.mjs, che consegna allo sportello vero segnalazioni inventate e
+# chiuse, come farebbe un telefono: due nello stesso istante, poi una ogni quindici secondi, finché lo sportello
+# risponde «troppe» (atteso alla ventunesima) e mai più di ventiquattro.
+#
+# Le prove automatiche (prove.yml) non contattano mai i servizi veri (decisione dell'11/12/2026). Questo lavoro sì, e
+# per questo sta a parte e parte soltanto se valgono tutte e tre le condizioni:
+# - la variabile PROVA_LIMITE vale «si» (la mette Lorenzo su GitHub; senza, il lavoro è spento);
+# - un invio cambia il FOGLIO D'ORDINE, strumenti/limite-ordine.json, sul ramo che il foglio nomina, con un numero
+#   maggiore di zero;
+# - il ramo non è main: dal lancio allo sportello arrivano le segnalazioni delle persone, e questo lavoro non serve più.
+# Nessun segreto: usa la porta dello sportello aperta a tutti. Può soltanto consegnare buste chiuse; non legge e non
+# toglie nulla. Dopo il giro lo sportello rifiuta le segnalazioni nuove per un'ora.
+name: Limite
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['strumenti/limite-ordine.json']
+permissions:
+  contents: read
+concurrency: limite
+jobs:
+  limite:
+    if: vars.PROVA_LIMITE == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # I valori di GitHub entrano come variabili d'ambiente, mai scritti nel comando.
+      - name: Prova del limite, se il foglio la ordina
+        env:
+          PRIMA: ${{ github.event.before }}
+          RAMO: ${{ github.ref_name }}
+        run: |
+          CAMBIATO=no
+          if echo "$PRIMA" | grep -qE '^[0-9a-f]{40}$' && ! echo "$PRIMA" | grep -qE '^0+$'; then
+            if git fetch --quiet --no-tags --depth=1 origin "$PRIMA" 2>/dev/null; then
+              git diff --quiet "$PRIMA" HEAD -- strumenti/limite-ordine.json || CAMBIATO=si
+            fi
+          fi
+          node strumenti/prova-limite.mjs --davvero --foglio=strumenti/limite-ordine.json --ramo="$RAMO" --cambiato="$CAMBIATO"
