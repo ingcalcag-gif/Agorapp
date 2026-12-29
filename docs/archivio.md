@@ -83,9 +83,26 @@ Il file si salva sul supporto che sceglie la Direzione (decisione aperta, piano,
 - controlla le impronte (`impronta`) e i percorsi (`ricostruzione`): soltanto quelli della copia;
 - con l'ultima parte pubblica l'elenco degli eventi come ogni pubblicazione, con la sua copia datata (operazione `ricostruisci`, «Ripristino dalla copia di sicurezza» nello storico), rifà i file pubblici e toglie il segno. I contatori dei codici F tornano quelli della copia. Dal 15/12/2026 i file pubblici arrivano a passi, come per ogni pubblicazione (`docs/sportello-pubblicazione.md`, «I file pubblici, a passi»): l'app chiede `allinea` finché serve e dice «ripristinata e pubblicata» soltanto alla fine.
 
-Oggi lo sportello vuoto è lo sportello di prova svuotato (Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova»). Con T-072 la stessa operazione serve per la cartella di prova su Bunny e, dopo la perdita dell'account, per lo spazio nuovo, dopo che il Responsabile infrastruttura vi ha scritto le chiavi ammesse.
+Sul banco di prova lo sportello vuoto è lo sportello di prova svuotato (Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova»). Sul servizio vero è lo spazio riservato senza l'elenco degli eventi, lo storico e il registro: prima del lancio per la prova di T-072 (sezione «La prova di ripristino sul magazzino»), dopo la perdita dell'account lo spazio nuovo, dopo che il Responsabile infrastruttura vi ha scritto le chiavi ammesse.
 
 **I nascosti e la cassaforte.** Gli eventi nascosti entrano nella copia nella forma cifrata in cui sono pubblicati; la cassaforte con le loro password non entra: ha la sua copia (Chiavi → copia della cassaforte; `docs/chiavi-redazione.md`).
+
+## La prova di ripristino sul magazzino (T-072)
+
+Prima del lancio tutto ciò che sta su Bunny è inventato: è il solo momento in cui la parte degli eventi del magazzino vero si può svuotare e riempire di nuovo dalla copia. Dopo il lancio la prova periodica (§ 3.11) è «Prova il ripristino», che lavora soltanto nella pagina.
+
+Il giro, scritto per la Redazione nella guida del giorno 7 della Fase 2 (29/12/2026):
+
+1. tre eventi inventati, uno con il nome di una persona inventata nella descrizione;
+2. la copia di sicurezza scaricata, aperta con un programma di testo (non vi si legge nulla degli eventi) e provata nella pagina;
+3. una richiesta di rimozione inventata: «Togli questo nome ovunque» corregge l'evento e lo ripubblica;
+4. il ritorno a una copia dello storico di prima della rimozione: l'app elenca la richiesta e non lascia ripubblicare finché il nome non è stato tolto anche dalla copia;
+5. lo svuotamento a mano, dal pannello. Nello spazio riservato si tolgono soltanto `stato.json`, `storico/` e `registro/`; nello spazio degli eventi `indice.json`, `quadranti/` e `nascosti/`. Non si toccano le chiavi ammesse (`chiavi.json`: senza, lo sportello non riconosce più i dispositivi e risponde `sconosciuto`), i numeri dei pacchetti ricevuti, i tentativi errati, né le cartelle degli altri sportelli e del portiere. Lo sportello svuotato risponde a `stato` e a `storico` senza eventi e senza copie;
+6. «Ripristina in uno sportello vuoto», con la rimozione ripetuta: gli eventi tornano, senza il nome.
+
+Che cosa torna e che cosa no. Tornano l'elenco degli eventi, lo storico com'era nella copia e il registro delle fonti con i suoi contatori; lo storico ha in più la copia della ricostruzione. Ciò che è stato pubblicato dopo aver scaricato la copia non torna: né gli eventi né le loro copie nello storico. Per questo le rimozioni chieste dopo la copia si ripetono, e la frequenza della copia è una decisione della Direzione (piano, sezione 6). I file pubblici li rimette l'allineamento, che nello spazio degli eventi ci sia ancora qualcosa oppure no. Un telefono che aveva già aperto l'app continua a mostrare gli eventi che conserva finché l'indice non torna (`sorgenti/moduli/archivio.js`): la mappa senza eventi si vede soltanto da un browser che non l'ha mai aperta.
+
+La stessa sequenza gira nelle prove automatiche, sullo sportello montato e con il magazzino finto (`prove/viaggi.js`, passo 9). L'esito del giro vero si annota come prima prova periodica del ripristino.
 
 ## I promemoria
 
@@ -99,5 +116,5 @@ Come lo sportello di pubblicazione (`docs/sportello-pubblicazione.md`), lo sport
 
 - La verifica dello strumento di cifratura sulla versione in uso del programma (piano, sezione 8, Referente privacy).
 - Il supporto e la frequenza della copia di sicurezza (decisione aperta, piano, sezione 6); le copie datate dei registri (strada b del § 18.3, dopo il lancio).
-- L'allacciamento dello sportello dell'archivio su Bunny (T-065) e la prova di ripristino su Bunny (T-072).
+- La prova di ripristino su Bunny (T-072): il giro è scritto qui sopra e provato a macchina; lo fa la Redazione sul magazzino vero prima del lancio, e l'esito si annota. Lo sportello dell'archivio è allacciato dal 15/12/2026 (T-065).
 - I testi pubblicati: informativa, sezioni 9 (archivio riservato cifrato) e 10 (copie di sicurezza), con T-055 e T-080.

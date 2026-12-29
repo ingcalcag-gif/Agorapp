@@ -29,6 +29,11 @@
       nulla; i resti di una ricostruzione interrotta si sgombrano a passi.
    8. Lo sportello delle segnalazioni (130 in attesa: lettura a pagine; «presa» di cento nomi a passi) e quello
       dell'archivio (le buste del registro a pagine).
+   9. Il giro della prova di ripristino sul magazzino (T-072, 29/12/2026; docs/archivio.md): tre eventi inventati, uno
+      con un nome; la copia di sicurezza; la rimozione del nome; il ritorno a una copia dello storico con la rimozione
+      ripetuta; poi la parte degli eventi svuotata a mano, come dal pannello di Bunny (restano le chiavi ammesse, i
+      numeri ricevuti e i file degli altri sportelli), e la ricostruzione dalla copia con la rimozione ripetuta: gli
+      eventi tornano senza il nome, lo storico è quello della copia più una copia nuova, il resto non è stato toccato.
    In nessun punto il magazzino ha dovuto respingere una richiesta oltre il tetto. */
 'use strict';
 const { esito, eseguiDaSola, magazzinoFinto, sportelloMontato, puntiNeiQuadranti } = require('./comune.js');
@@ -342,6 +347,78 @@ async function passi(e, err) {
     }
     if (buste.length !== righe || new Set(buste).size !== righe || giri < 2) err('archivio: le buste del registro a pagine, tutte e una volta (arrivate ' + buste.length + ' su ' + righe + ' in ' + giri + ' richieste)');
     r = await consegna(B, 'archivio', await forma({ operazione: 'elenca' }), 'elenca'); if (r.stato !== 200 || r.corpo.buste.numero !== righe) err('archivio, elenco: ' + r.testo.slice(0, 160));
+  }
+
+  /* 9: il giro della prova di ripristino (T-072): come nella guida del giorno 7, parte 4 */
+  {
+    const B3 = await banco(), ris = '/' + B3.m.amb.SPAZIO_RISERVATO + '/', eve = '/' + B3.m.amb.SPAZIO_EVENTI + '/';
+    const NOMI = require('../sorgenti/moduli/nomi.js'), forme = NOMI.forme('Tizio Inventato');
+    /* come fa «Togli questo nome ovunque»: ogni punto trovato diventa il ruolo */
+    const senzaNome = x => { const pp = NOMI.puntiEvento(x, forme); let y = x; for (const campo of [...new Set(pp.map(p => p.campo))]) y = NOMI.conCampo(y, campo, NOMI.sostituisci(NOMI.leggiCampo(x, campo), pp.filter(p => p.campo === campo), '[persona]')); return Object.assign({}, y, { modificato: new Date(adesso).toISOString().slice(0, 19) + 'Z' }); };
+    const cheVedono = () => { const p = pubblico(B3), evs = []; for (const f of p.nominati) if (B3.m.file.has(f)) evs.push(...(JSON.parse(B3.m.file.get(f)).eventi || [])); return { p, evs, testo: JSON.stringify(evs) }; };
+    const A = Object.assign(ev('ra', [45.0712, 7.6850], lontano, 'Prova ripristino A (evento inventato)'), { descrizione: 'Evento inventato per provare il ripristino. Presenta Tizio Inventato. Non esiste.' });
+    const Bv = ev('rb', [45.0712, 7.6850], lontano, 'Prova ripristino B (evento inventato)'), Cv = ev('rc', [44.4938, 11.3430], lontano, 'Prova ripristino C (evento inventato)');
+    /* i file degli altri sportelli e del portiere, che lo svuotamento non deve toccare */
+    const altrui = { 'segnalazioni/conti.json': '{"arrivi":[]}', 'segnalazioni/arrivate/una.json': '{"tipo":"segnalazione-arrivata"}', 'archivio/elenco.json': '{"file":{}}', 'portiere-prove/dispositivi.json': '{"dispositivi":[]}' };
+    for (const [f, t] of Object.entries(altrui)) B3.m.file.set(ris + f, t);
+
+    /* tre pubblicazioni, in ordine: A, B, C */
+    r = await manda({ operazione: 'scrivi', pubblica: [A] }, B3); await finisci('ripristino, A', r, B3); const copiaA = r.corpo.copia;
+    if (r.stato !== 200 || !copiaA) err('ripristino: la pubblicazione di A: ' + r.testo.slice(0, 200));
+    r = await manda({ operazione: 'scrivi', pubblica: [Bv] }, B3); await finisci('ripristino, B', r, B3);
+    r = await manda({ operazione: 'scrivi', pubblica: [Cv] }, B3); await finisci('ripristino, C', r, B3);
+    aPosto('ripristino, tre eventi', [A.id, Bv.id, Cv.id], B3);
+
+    /* la copia di sicurezza, composta e cifrata come fa l'app: fuori non si legge nulla */
+    const immagine = []; { let dopo; for (let g = 0; g < 40; g++) { r = await manda(Object.assign({ operazione: 'immagine' }, dopo ? { dopo } : {}), B3); if (r.stato !== 200) { err('ripristino, immagine: ' + r.testo.slice(0, 200)); break; } immagine.push(...r.corpo.file); if (!r.corpo.seguito) break; dopo = r.corpo.seguito; } }
+    const cifrata = await CE.cifra(await CE.componi(immagine, { ora: adesso, dispositivo: 'Portatile di prova' }), 'una frase inventata per la copia degli eventi');
+    if (/Prova ripristino|Tizio|Sala inventata/.test(Buffer.from(cifrata).toString('latin1'))) err('ripristino: nel file della copia di sicurezza si leggono parole degli eventi');
+    const aperta = await CE.decifra(cifrata, 'una frase inventata per la copia degli eventi'), v = await CE.verifica(aperta, {});
+    if (v.problemi.length || v.conti.eventi !== 3 || v.conti.copie !== 3) err('ripristino: la copia deve essere integra, con tre eventi e tre copie dello storico: ' + JSON.stringify(v.conti) + ' ' + v.problemi.join(' · '));
+    const statoCopia = JSON.parse((v.file.find(x => x.percorso === CE.STATO) || { testo: '{"eventi":[]}' }).testo);
+
+    /* dopo la copia: la rimozione del nome (una correzione ripubblicata), poi il ritorno alla copia di A con la rimozione ripetuta */
+    r = await manda({ operazione: 'scrivi', pubblica: [senzaNome(A)] }, B3); await finisci('ripristino, nome tolto', r, B3);
+    if (r.stato !== 200 || /Tizio/.test(cheVedono().testo)) err('ripristino: dopo la rimozione il nome non deve più stare nei file pubblici');
+    r = await manda({ operazione: 'copia', nome: copiaA }, B3);
+    const nellaCopia = r.stato === 200 && r.corpo.copia ? r.corpo.copia.eventi : [];
+    if (nellaCopia.length !== 1 || !/Tizio Inventato/.test(nellaCopia[0].descrizione)) err('ripristino: la copia dello storico di A deve avere il solo evento A, ancora con il nome: ' + r.testo.slice(0, 200));
+    r = await manda({ operazione: 'ripristina', da: copiaA, eventi: nellaCopia.map(senzaNome), sospesi: [], nascosti: [], nascostiSospesi: [] }, B3); await finisci('ripristino, storico', r, B3);
+    { const c = cheVedono(); aPosto('ripristino, ritorno allo storico', [A.id], B3); if (r.stato !== 200 || /Tizio/.test(c.testo) || !/\[persona\]/.test(c.testo)) err('ripristino: tornati alla copia di A, sulla mappa c\'è il solo A, con il ruolo al posto del nome: ' + r.testo.slice(0, 160)); }
+    r = await manda({ operazione: 'storico' }, B3); const primaDelloSvuotamento = (r.corpo.copie || []).length;
+    if (primaDelloSvuotamento !== 5) err('ripristino: prima dello svuotamento lo storico ha cinque copie (A, B, C, nome tolto, ritorno): ' + primaDelloSvuotamento);
+
+    /* lo svuotamento a mano, come dal pannello: via l'elenco degli eventi, lo storico e il registro; via indice, quadranti e nascosti */
+    for (const f of [...B3.m.file.keys()]) {
+      if (f.startsWith(ris)) { const q = f.slice(ris.length); if (q === 'stato.json' || q.startsWith('storico/') || q.startsWith('registro/')) B3.m.file.delete(f); }
+      if (f.startsWith(eve)) { const q = f.slice(eve.length); if (q === 'indice.json' || q.startsWith('quadranti/') || q.startsWith('nascosti/')) B3.m.file.delete(f); }
+    }
+    const rimasti = [...B3.m.file.keys()].filter(f => f.startsWith(ris)).map(f => f.slice(ris.length)).sort();
+    if (!rimasti.includes('chiavi.json') || rimasti.some(f => SP.nellImmagine('riservato/' + f) || f === 'stato.json')) err('ripristino: dopo lo svuotamento restano le chiavi ammesse e nessun file della copia: ' + rimasti.join(', '));
+    r = await manda({ operazione: 'stato' }, B3);
+    if (r.stato !== 200 || (r.corpo.eventi || []).length || r.corpo.allineamento !== null) err('ripristino: lo sportello svuotato risponde «stato» senza eventi: ' + r.testo.slice(0, 200));
+    r = await manda({ operazione: 'storico' }, B3);
+    if (r.stato !== 200 || (r.corpo.copie || []).length) err('ripristino: lo sportello svuotato non ha copie nello storico: ' + r.testo.slice(0, 200));
+    if (pubblico(B3).indice) err('ripristino: dopo lo svuotamento i telefoni nuovi non trovano l\'indice');
+
+    /* la ricostruzione dalla copia, con la rimozione ripetuta: nella copia il nome c'è ancora */
+    if (!statoCopia.eventi.some(x => /Tizio Inventato/.test(x.descrizione))) err('ripristino: nella copia di sicurezza, fatta prima della rimozione, A ha ancora il nome');
+    const gruppi = CE.parti(v.file, { eventi: statoCopia.eventi.map(senzaNome), sospesi: [], nascosti: [], nascostiSospesi: [] }, undefined, SP.MAX_FILE_PARTE), id = 'abcdef0123456789';
+    for (let i = 0; i < gruppi.length; i++) {
+      r = await consegna(B3, 'pubblicazione', { pacchetto: await forma({ operazione: 'ricostruisci', id, parte: i + 1, di: gruppi.length, file: await CE.impronte(gruppi[i]), da: aperta.creata }), file: gruppi[i] }, 'ricostruisci');
+      if (r.stato !== 200 || r.corpo.parte !== i + 1) { err('ripristino: lo sportello svuotato a mano deve accettare la ricostruzione, parte ' + (i + 1) + ': ' + r.testo.slice(0, 200)); break; }
+    }
+    if (r.corpo.eventi !== 3) err('ripristino: con la ricostruzione tornano tre eventi: ' + r.testo.slice(0, 200));
+    await finisci('ripristino, ricostruzione', r, B3);
+    { const c = cheVedono(); aPosto('ripristino, ricostruzione', [A.id, Bv.id, Cv.id], B3);
+      if (/Tizio/.test(c.testo) || !c.evs.some(x => x.id === A.id && /Presenta \[persona\]\./.test(x.descrizione))) err('ripristino: dopo la ricostruzione A torna con il ruolo al posto del nome, e il nome non sta in nessun file pubblico'); }
+    r = await manda({ operazione: 'storico' }, B3);
+    { const k = r.corpo.copie || [], op = k.map(x => x.operazione).sort().join(',');
+      if (k.length !== 4 || op !== 'ricostruisci,scrivi,scrivi,scrivi') err('ripristino: lo storico è quello della copia di sicurezza (A, B, C) più la copia della ricostruzione; le due fatte dopo la copia non ci sono più: ' + k.map(x => x.operazione + ' ' + x.eventi).join(', ')); }
+    for (const [f, t] of Object.entries(altrui)) if (B3.m.file.get(ris + f) !== t) err('ripristino: il file ' + f + ', di un altro sportello, non doveva cambiare');
+    if (B3.m.file.has(ris + 'ricostruzione.json') || B3.m.file.has(ris + 'allineamento.json')) err('ripristino: a lavoro finito non restano segni nello spazio riservato');
+    if (B3.m.conto.oltre) err('ripristino: il magazzino ha respinto ' + B3.m.conto.oltre + ' richieste oltre il tetto');
+    e.note.push('prova di ripristino: tre eventi, copia di ' + cifrata.length + ' byte, storico di ' + primaDelloSvuotamento + ' copie svuotato a mano, ricostruzione in ' + gruppi.length + ' parti; nome tolto e ripetuto due volte');
   }
 
   if (mag.conto.oltre) err('il magazzino ha respinto ' + mag.conto.oltre + ' richieste oltre il tetto di ' + mag.tetto);
