@@ -36,6 +36,15 @@ Le prove automatiche non contattano mai i servizi veri (decisione dell'11/12/202
 
 Il lavoro non riceve nessun segreto. La logica dello strumento la prova `prove/porte-chiuse.js`, senza rete, davanti a una Bunny finta: con tutto a posto ogni controllo passa; con quattordici porte aperte apposta, una alla volta, lo strumento le trova tutte.
 
-## Da verificare al primo giro vero
+## Il primo giro vero (26/12/2026)
 
-Le risposte attese vengono dal codice e dalla documentazione di Bunny. Tre dipendono da come risponde la zona vera e si guardano al primo giro: il codice di una richiesta fermata da una regola «Block Request» (atteso 403); il nome dell'intestazione con cui la zona dice se ha risposto dalla memoria (`cdn-cache`); la risposta di un nome `b-cdn.net` che nessuno usa.
+Fatto il 26/12/2026 alle 12:30 UTC sul servizio di prova, con solo dati inventati, da un ramo usa e getta che portava soltanto il foglio d'ordine: **51 controlli a posto, nessuna porta aperta, 1 avviso, nessun controllo non fatto, su 52**.
+
+- L'avviso era previsto: sul portiere di prova c'è la versione `4af6555eb8e1`, nel repository la `4784d883cce0`, che entra al lancio.
+- Confermati da fuori: i tre sportelli con le versioni del repository, su nodi dell'Unione europea; lo sportello degli eventi e quello dell'archivio rispondono soltanto all'app dietro il portiere; il vecchio indirizzo dell'app della redazione è chiuso, anche sul nome `b-cdn.net` della zona; lo spazio riservato non si raggiunge e non ha una zona di consegna; nessuna zona mostra l'elenco dei suoi file; l'app pubblica di prova arriva con le sue intestazioni e non dalla memoria della zona.
+- Le tre risposte che dipendevano da come risponde la zona vera sono quelle attese: una richiesta fermata da una regola «Block Request» riceve 403; la zona dice con l'intestazione `cdn-cache` se ha risposto dalla memoria; un nome `b-cdn.net` che nessuno usa non risponde.
+
+## Quando si rifà
+
+- Al cancello del lancio, sugli indirizzi veri (app pubblica e app della redazione con il portiere vero), prima dei primi eventi veri. Poi la variabile `CONTROLLA_PORTE` si cancella: dal lancio lo strumento non si usa più.
+- Dopo il lancio: resta da decidere, nella revisione del libro mastro (§ 3.11), se riguardare le stesse porte a mano, dal telefono, a ogni cambio di zone, sportelli o portiere e a ogni riesame.
