@@ -18,8 +18,9 @@
      della cassaforte di questo dispositivo. La cassaforte non entra nella copia: ha la sua (§ 2.4, n. 10).
    - «Ripristina in uno sportello vuoto»: dopo una prova riuscita, mostra le richieste di rimozione arrivate dopo l'ultima
      pubblicazione della copia, da ripetere come nel ripristino dallo storico, e poi riversa la copia, a parti firmate,
-     nello sportello, che la accetta soltanto se è vuoto (operazione «ricostruisci»): oggi lo sportello di prova svuotato;
-     con T-072 la cartella di prova su Bunny o lo spazio nuovo dopo la perdita dell'account.
+     nello sportello, che la accetta soltanto se è vuoto (operazione «ricostruisci»): sul banco lo sportello di prova
+     svuotato con il suo tasto; sul servizio vero lo spazio riservato senza eventi, o quello nuovo dopo la perdita
+     dell'account (docs/archivio.md, «La prova di ripristino sul magazzino»).
    - I promemoria (n. 9): dopo 30 giorni dall'ultima copia degli eventi o dall'ultima copia dei registri su memoria fisica
      («Scarica tutti i file» dell'Archivio) e dopo 90 dall'ultima prova del ripristino riuscita, gli Strumenti della
      redazione lo ricordano. Le date (soltanto il giorno) stanno su questo dispositivo, nella voce red_promemoria.
@@ -54,7 +55,10 @@ function erroreCs(e){
   if(m==='frase-diversa') return tr('Le due frasi non sono uguali.');
   if(m==='frase-chiavi') return tr('Questa frase apre anche la copia di riserva delle chiavi: scegline un’altra (§ 2.4: la chiave della copia non sta con le altre).');
   if(m==='copia') return tr('Il file non si apre con questa frase, oppure è rovinato.');
-  if(m==='pieno') return tr('Lo sportello non è vuoto: una copia di sicurezza si ripristina soltanto in uno sportello che non ha ancora nulla. Sul collegamento di prova: Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova».');
+  /* i tasti che svuotano lo sportello ci sono soltanto sul banco di prova: sul servizio vero si svuota dal pannello (30/12/2026) */
+  if(m==='pieno') return SPORTELLO.diProva()
+    ? tr('Lo sportello non è vuoto: una copia di sicurezza si ripristina soltanto in uno sportello che non ha ancora nulla. Sul collegamento di prova: Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova».')
+    : tr('Lo sportello non è vuoto: gli eventi ci sono ancora, e una copia di sicurezza non li sostituisce. Per ripartire dalla copia, il Responsabile infrastruttura svuota prima la parte degli eventi dal pannello di Bunny, seguendo la procedura del ripristino. Finché il ripristino non è finito, l’app può restare senza eventi.');
   if(m==='ricostruzione') return tr('Lo sportello sta ancora ricevendo una ricostruzione interrotta: ripeti il ripristino dall’inizio.');
   return errorePb(e);
 }
@@ -87,7 +91,9 @@ function fCs(){
       <div class="tasti"><button class="tasto pri" data-az="cs-prova" ${occupato ? 'disabled' : ''}>${tr('Prova il ripristino')}</button></div>` : ''}
     ${esito}
     ${E && E.integra && CS.copia ? `<p class="etich">${tr('Ripristina in uno sportello vuoto')}</p>
-      <p class="meta">${tr('Dopo la perdita dell’archivio, in uno sportello che non ha ancora nulla: oggi lo sportello di prova svuotato (Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova»). Prima di ripristinare, l’app mostra le richieste di rimozione arrivate dopo l’ultima pubblicazione della copia, da ripetere.')}</p>
+      <p class="meta">${SPORTELLO.diProva()
+        ? tr('Dopo la perdita dell’archivio, in uno sportello che non ha ancora nulla: qui lo sportello di prova svuotato (Pubblicazione → «Svuota lo sportello di prova», poi «Consegna le chiavi allo sportello di prova»).')
+        : tr('Serve dopo la perdita dell’archivio, in uno sportello senza eventi. Se gli eventi ci sono ancora, lo sportello rifiuta e non cambia nulla.')} ${tr('Prima di ripristinare, l’app mostra le richieste di rimozione arrivate dopo l’ultima pubblicazione della copia, da ripetere.')}</p>
       <div class="tasti"><button class="tasto sec" data-az="cs-ripristina" ${occupato ? 'disabled' : ''}>${tr('Ripristina in uno sportello vuoto…')}</button></div>` : ''}`;
   return foglio('forte alto', testa, corpo);
 }

@@ -215,11 +215,14 @@ function regPrepara(cambi){
   m.fonti.forEach(f => fonti.set(f.codice, f));
   const pulita = x => { const y = Object.assign({}, x); delete y.invio; return y; };
   const contenuto = {v:1, quando, righe:righe.concat(m.mano.filter(r => !righe.includes(r))).map(pulita), fonti:[...fonti.values()].map(pulita), nonPubblicati:m.nonPubblicati.map(pulita)};
-  /* il primo codice F che lo sportello può dare: dopo quelli scritti a mano (i codici non si riusano, § 18.4) */
-  const minimo = nuovo.eventi.reduce((x, r) => r.mano ? Math.max(x, numeroF(r.codice)+1) : x, 1);
+  /* il primo codice F che lo sportello può dare: dopo tutti quelli che questo dispositivo conosce, scritti a mano o
+     dati dallo sportello (i codici non si riusano, § 18.4). Di solito lo sportello è già più avanti e non cambia nulla;
+     dopo un ripristino dalla copia di sicurezza, invece, il suo conto è tornato a quello della copia, e senza questo
+     numero darebbe di nuovo i codici degli eventi pubblicati dopo la copia (30/12/2026, T-072) */
+  const minimo = nuovo.eventi.reduce((x, r) => Math.max(x, numeroF(r.codice)+1), 1);
   return CHIAVI.registro.cifra(JSON.stringify(contenuto)).then(busta => ({busta, nuovo, quando, minimo, mandati:{fonti:m.fonti.map(f => f.codice), np:m.nonPubblicati.map(x => x.codice), mano:m.mano.map(r => r.id)}}));
 }
-/* il contenuto del pacchetto con il registro: la busta e, se ci sono righe scritte a mano, il primo codice F libero */
+/* il contenuto del pacchetto con il registro: la busta e, se questo dispositivo conosce già dei codici F, il primo libero */
 const conRegistro = (c, rp) => { if(rp){ c.registro = rp.busta; if(rp.minimo>1) c.registroDa = rp.minimo; } return c; };
 /* lo sportello ha accettato: i codici F che ha dato entrano nelle righe, il segno «da mandare» si toglie da ciò che è
    partito, e il registro del dispositivo diventa quello nuovo */

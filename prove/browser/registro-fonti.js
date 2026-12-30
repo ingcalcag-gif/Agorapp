@@ -14,7 +14,10 @@
    5. Confronto con lo sportello: un evento pubblicato senza la riga (portato dall'archivio di prova) risulta tra i
       «pubblicati senza una riga»; le tre righe pubblicate corrispondono.
    6. Un secondo dispositivo (qui: lo stesso, con il registro tolto e le stesse chiavi) riprende dallo sportello righe,
-      fonti e «Non pubblicati» (quelli arrivati allo sportello con una pubblicazione). */
+      fonti e «Non pubblicati» (quelli arrivati allo sportello con una pubblicazione).
+   7. I codici F non si riusano nemmeno dopo un ripristino (30/12/2026, T-072; § 18.4): copia di sicurezza con il conto
+      fermo a F-00006, un evento pubblicato dopo (F-00007), sportello svuotato e ripristinato dalla copia, che riporta
+      indietro il conto; l'evento pubblicato poi prende F-00008, non di nuovo F-00007. */
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -207,7 +210,34 @@ async function prova() {
     await aspetta(/6 righe degli eventi, 2 fonti, 1 non pubblicati/, 'voci da riprendere dallo sportello');
     await tocca(F + '[data-az="rx-riprendi"]', 'riprendi'); await aspetta(/Riprese dallo sportello 9 voci/, 'voci riprese');
     await tocca(F + '[data-az="pb-registro"]', 'torna al registro'); await aspetta(/Sul dispositivo: 6 righe degli eventi, 2 fonti, 1 richieste non pubblicate\./, 'registro ripreso dallo sportello');
-    e.note.push('registro a mano importato (1 fonte nuova, 3 righe, 1 non pubblicato); codici F-00004…F-00006 dopo quelli a mano; NP-0002 con la rettifica; esportazione con i 7 fogli e le colonne del cap. 22; confronto: 4 pubblicati, 3 righe, 1 senza riga; secondo dispositivo: 9 voci riprese');
+    /* 7 */
+    const FRASE_COPIA = 'una frase inventata per la copia degli eventi';
+    const pubblicaUno = async (titolo, g) => {
+      if (!(await apriPb()) || !(await tocca(F + '[data-az="pb-nuovo"]', titolo + ', nuovo evento'))) return;
+      await p.fill('#a-titolo', titolo); await p.selectOption('#a-strato', 'musica'); await p.fill('#a-inizio', giorno(g) + 'T18:00'); await p.fill('#a-fine', giorno(g) + 'T20:00'); await p.fill('#a-luogo', 'Sala inventata');
+      await p.fill('#a-desc', 'Una descrizione inventata, riscritta con parole proprie per la prova.');
+      await p.fill('#a-indirizzo', 'Via Inventata 5, Torino'); await pausa(1300); await tocca('#a-sugg [data-si="0"]', titolo + ', suggerimento dell\'indirizzo');
+      await giudizioProva(p); await pausa(300); await tocca(F + '[data-az="a-pubblica"]', titolo + ', pubblica');
+    };
+    const conto = () => p.evaluate(async () => { const c = await caches.open('prova_sportello'); for (const r of await c.keys()) if (/riservato\/registro\/codici\.json$/.test(r.url)) return JSON.parse(await (await c.match(r)).text()).prossimo; return 0; });
+    const apriCopia = async () => { await p.goto(s.url + 'index.html'); await p.waitForSelector('[data-az="elenco"]'); await pausa(300); return await tocca('#badgeRed', 'strumenti') && await tocca(F + '[data-az="copia-sicurezza"]', 'copia di sicurezza'); };
+    if (!(await apriCopia())) return e;
+    await scrivi('#cs-frase', FRASE_COPIA, 'copia di sicurezza'); await scrivi('#cs-ripeti', FRASE_COPIA, 'copia di sicurezza');
+    const copia = await scarica(F + '[data-az="cs-scarica"]', 'copia di sicurezza'); if (!copia) return e;
+    await aspetta(/Scaricata «copia-eventi-/, 'copia di sicurezza scaricata');
+    await pubblicaUno('Evento inventato dopo la copia', 6); await aspetta(/Riga F-00007 nel registro delle fonti/, 'evento pubblicato dopo la copia');
+    if (!(await apriPb())) return e;
+    await tocca(F + '[data-az="pb-svuota"]', 'svuota'); await tocca(F + '[data-az="pb-svuota"]', 'svuota, conferma'); await aspetta(/Sportello di prova svuotato/, 'sportello svuotato');
+    await tocca(F + '[data-az="pb-consegna"]', 'consegna di nuovo le chiavi'); await aspetta(/accetta la firma di questo dispositivo[\s\S]*Pubblicati · 0/, 'sportello vuoto');
+    if (!(await apriCopia())) return e;
+    await p.setInputFiles('#fileCopia', { name: copia.nome, mimeType: 'application/octet-stream', buffer: copia.dati }); await pausa(500);
+    await scrivi('#cs-frase-prova', FRASE_COPIA, 'prova del ripristino'); await tocca(F + '[data-az="cs-prova"]', 'prova il ripristino'); await aspetta(/Copia integra/, 'copia integra');
+    await tocca(F + '[data-az="cs-ripristina"]', 'ripristina in uno sportello vuoto'); await tocca(F + '[data-az="pb-ripr-ok"]', 'ripristina in questo sportello');
+    await aspetta(/Copia di sicurezza ripristinata e pubblicata alle/, 'copia ripristinata');
+    const tornato = await conto(); if (tornato !== 7) err('dopo il ripristino il conto dello sportello torna a quello della copia (il prossimo è 7): ' + tornato);
+    await pubblicaUno('Evento inventato dopo il ripristino', 7); await aspetta(/Riga F-0000\d nel registro delle fonti/, 'evento pubblicato dopo il ripristino');
+    if (!/Riga F-00008 nel registro/.test(await testo())) err('dopo un ripristino il codice F-00007, già dato a un altro evento, non si riusa: atteso F-00008, trovato «' + ((await testo()).match(/Riga F-\d+/) || ['nessuno'])[0] + '»');
+    e.note.push('registro a mano importato (1 fonte nuova, 3 righe, 1 non pubblicato); codici F-00004…F-00006 dopo quelli a mano; NP-0002 con la rettifica; esportazione con i 7 fogli e le colonne del cap. 22; confronto: 4 pubblicati, 3 righe, 1 senza riga; secondo dispositivo: 9 voci riprese; dopo un ripristino dalla copia il codice seguente è F-00008, non di nuovo F-00007');
   } catch (x) { err('la prova si è interrotta: ' + (x && x.message)); } finally { await browser.close(); await s.chiudi(); }
   return e;
 }

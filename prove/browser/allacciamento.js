@@ -26,6 +26,9 @@
       email restano facoltativi. La busta arriva nello spazio riservato e non si legge; l'app della redazione la
       ritira, la apre e la mostra. Con venti arrivi nell'ultima ora lo sportello risponde «troppe»: il modulo lo dice,
       tiene ciò che si è scritto e propone la posta, e nello spazio riservato non entra nulla.
+   5-ter. La copia di sicurezza sul servizio vero (30/12/2026, voce T-072): si scarica, si prova nella pagina, e il
+      ripristino in uno sportello che ha ancora i suoi eventi è rifiutato senza cambiare nulla. Le frasi dicono che cosa si
+      fa sul servizio vero (si svuota dal pannello di Bunny) e non nominano i tasti che ci sono soltanto sul banco.
    6. La sistemazione a passi, come la vede la Redazione (15/12/2026: Bunny ammette 50 richieste all'archiviazione per
       ogni richiesta ricevuta, e lo sportello porta nei file pubblici a passi ciò che in una richiesta non ci sta).
       Nello spazio riservato compare un elenco con altri 70 eventi inventati in 70 quadranti, con il segno che i file
@@ -226,6 +229,27 @@ async function prova() {
       }
       magazzino.file.delete(riservato + 'segnalazioni/conti.json');
       e.note.push('segnalazione dal modulo allo sportello montato e alla redazione; limite raggiunto: «troppe», con la posta proposta');
+    }
+
+    /* 5-ter: la copia di sicurezza, e il rifiuto dello sportello che ha ancora i suoi eventi */
+    if (await strumenti() && await tocca(F + '[data-az="copia-sicurezza"]', 'copia di sicurezza')) {
+      const FRASE_COPIA = 'una frase inventata per la copia degli eventi', degliEventi = () => JSON.stringify([...magazzino.file.entries()].filter(([k]) => k.startsWith(eventi) || /\/stato\.json$|\/storico\/|\/registro\/|\/ricostruzione\.json$/.test(k)).sort());
+      const prima = degliEventi(), banco = /sportello di prova|collegamento di prova|Svuota lo sportello|Consegna le chiavi/i;
+      await p.fill('#cs-frase', FRASE_COPIA); await p.fill('#cs-ripeti', FRASE_COPIA);
+      const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }).catch(() => null), tocca(F + '[data-az="cs-scarica"]', 'scarica la copia di sicurezza')]);
+      if (!d) err('copia di sicurezza: non si scarica dal servizio vero: «' + (await testo()).replace(/\s+/g, ' ').slice(0, 300) + '»');
+      else {
+        await aspetta(/Scaricata «copia-eventi-/, 'copia di sicurezza scaricata');
+        await p.setInputFiles('#fileCopia', { name: d.suggestedFilename(), mimeType: 'application/octet-stream', buffer: require('fs').readFileSync(await d.path()) }); await pausa(500);
+        await p.fill('#cs-frase-prova', FRASE_COPIA); await tocca(F + '[data-az="cs-prova"]', 'prova il ripristino');
+        await aspetta(/Copia integra: il ripristino funziona\.[\s\S]*Serve dopo la perdita dell.archivio, in uno sportello senza eventi/, 'copia provata, con la spiegazione del servizio vero');
+        if (banco.test(await testo())) err('copia di sicurezza sul servizio vero: la schermata nomina i tasti del banco di prova: «' + (await testo()).replace(/\s+/g, ' ').slice(-500) + '»');
+        await tocca(F + '[data-az="cs-ripristina"]', 'ripristina in uno sportello vuoto'); await tocca(F + '[data-az="pb-ripr-ok"]', 'ripristina in questo sportello');
+        await aspetta(/Lo sportello non è vuoto: gli eventi ci sono ancora[\s\S]*dal pannello di Bunny/, 'ripristino rifiutato, con ciò che si fa sul servizio vero');
+        if (banco.test(await testo())) err('ripristino rifiutato sul servizio vero: il messaggio nomina i tasti del banco di prova: «' + (await testo()).replace(/\s+/g, ' ').slice(0, 500) + '»');
+        if (degliEventi() !== prima) err('il ripristino rifiutato non deve cambiare nulla nel magazzino');
+        e.note.push('copia di sicurezza scaricata e provata sul servizio vero; ripristino rifiutato perché gli eventi ci sono ancora, magazzino invariato');
+      }
     }
 
     /* 6: la sistemazione a passi */
